@@ -1,6 +1,14 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ShieldCheck, LogOut, User as UserIcon, Calendar, Activity, CheckCircle2 } from 'lucide-react';
+import { useNavigate, Link } from 'react-router-dom';
+import {
+  ShieldCheck,
+  LogOut,
+  User as UserIcon,
+  Calendar,
+  Activity,
+  CheckCircle2,
+  Building2,
+} from 'lucide-react';
 import { useAuth } from '../../authentication/context/AuthContext';
 
 export const DashboardPage: React.FC = () => {
@@ -34,6 +42,13 @@ export const DashboardPage: React.FC = () => {
               <p className="text-sm font-medium text-gray-900">{user?.displayName || user?.email}</p>
               <p className="text-xs text-gray-500">{user?.email}</p>
             </div>
+            <Link
+              to="/organizations"
+              className="inline-flex items-center px-3.5 py-2 border border-green-600 text-sm font-medium rounded-xl text-green-700 bg-green-50 hover:bg-green-100 transition-colors shadow-sm"
+            >
+              <Building2 className="w-4 h-4 mr-2 text-green-600" />
+              Organizations
+            </Link>
             <button
               onClick={handleLogout}
               className="inline-flex items-center px-3.5 py-2 border border-gray-300 text-sm font-medium rounded-xl text-gray-700 bg-white hover:bg-gray-50 transition-colors shadow-sm"
@@ -145,3 +160,4 @@ export const DashboardPage: React.FC = () => {
     </div>
   );
 };
+
