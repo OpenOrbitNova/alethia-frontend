@@ -34,10 +34,24 @@ export class ApiClientError extends Error {
   }
 }
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001';
+/**
+ * Generates RFC4122 compliant UUID v4 safely across all browser contexts.
+ */
+function generateUUID(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5001';
 
 export async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-  const urc = crypto.randomUUID();
+  const urc = generateUUID();
   const clientTimestamp = Date.now().toString();
 
   const headers = new Headers(options.headers || {});
@@ -46,7 +60,9 @@ export async function request<T>(endpoint: string, options: RequestInit = {}): P
   headers.set('unique-reference-code', urc);
   headers.set('clientTimestamp', clientTimestamp);
 
-  const url = endpoint.startsWith('http') ? endpoint : `${BASE_URL}${endpoint}`;
+  const url = endpoint.startsWith('http')
+    ? endpoint
+    : `${BASE_URL.replace(/\/+$/, '')}/${endpoint.replace(/^\/+/, '')}`;
 
   const response = await fetch(url, {
     ...options,

@@ -35,3 +35,4 @@ alethia-frontend/
 ## Contract Synchronization
 
 The frontend consumes contracts owned and exposed by `alethia-backend` via documented OpenAPI specifications. The frontend never manually invents alternative API contracts.
+

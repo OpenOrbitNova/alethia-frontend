@@ -6,6 +6,8 @@ import { registerUser } from '../services/authService';
 import { ApiClientError } from '../../../services/apiClient';
 
 export const RegisterPage: React.FC = () => {
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -55,6 +57,8 @@ export const RegisterPage: React.FC = () => {
       const response = await registerUser({
         email: email.trim().toLowerCase(),
         password,
+        firstName: firstName.trim() || undefined,
+        lastName: lastName.trim() || undefined,
       });
 
       if (response.status === 'success' || response.data?.user) {
@@ -117,6 +121,36 @@ export const RegisterPage: React.FC = () => {
                   <span>{errorMessage}</span>
                 </div>
               )}
+
+              {/* Name Fields (Optional Profile Information) */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+                    First Name
+                  </label>
+                  <input
+                    type="text"
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    placeholder="Jane"
+                    disabled={isLoading}
+                    className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-200 bg-gray-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-green-100 focus:border-green-600 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+                    Last Name
+                  </label>
+                  <input
+                    type="text"
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    placeholder="Doe"
+                    disabled={isLoading}
+                    className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-200 bg-gray-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-green-100 focus:border-green-600 transition-all"
+                  />
+                </div>
+              </div>
 
               {/* Email */}
               <div>

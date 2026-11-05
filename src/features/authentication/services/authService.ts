@@ -4,6 +4,8 @@ export interface UserDto {
   id: string;
   email: string;
   username?: string;
+  firstName?: string;
+  lastName?: string;
   displayName?: string;
   status: string;
   emailVerified?: boolean;
@@ -13,11 +15,16 @@ export interface UserDto {
 export interface SessionDto {
   sessionId: string;
   expiresAt: string;
+  lastActiveAt?: string;
 }
 
 export interface RegisterRequest {
   email: string;
   password: string;
+  firstName?: string;
+  lastName?: string;
+  username?: string;
+  displayName?: string;
 }
 
 export interface RegisterResponseData {
@@ -34,6 +41,11 @@ export interface LoginResponseData {
   user: UserDto;
 }
 
+export interface MeResponseData {
+  user: UserDto;
+  session: SessionDto;
+}
+
 export async function registerUser(
   payload: RegisterRequest,
 ): Promise<ApiResponse<RegisterResponseData>> {
@@ -47,5 +59,17 @@ export async function loginUser(payload: LoginRequest): Promise<ApiResponse<Logi
   return request<ApiResponse<LoginResponseData>>('/api/v1/auth/login', {
     method: 'POST',
     body: JSON.stringify(payload),
+  });
+}
+
+export async function getMe(): Promise<ApiResponse<MeResponseData>> {
+  return request<ApiResponse<MeResponseData>>('/api/v1/auth/me', {
+    method: 'GET',
+  });
+}
+
+export async function logoutUser(): Promise<ApiResponse<{ message: string }>> {
+  return request<ApiResponse<{ message: string }>>('/api/v1/auth/logout', {
+    method: 'POST',
   });
 }

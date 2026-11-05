@@ -9,10 +9,12 @@ import {
   AlertTriangle,
   ArrowRight,
 } from 'lucide-react';
-import { loginUser, UserDto, SessionDto } from '../services/authService';
+import { loginUser, UserDto, SessionDto, logoutUser } from '../services/authService';
 import { ApiClientError } from '../../../services/apiClient';
+import { useOptionalAuth } from '../context/AuthContext';
 
 export const LoginPage: React.FC = () => {
+  const auth = useOptionalAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
@@ -64,6 +66,10 @@ export const LoginPage: React.FC = () => {
 
       if (response.data) {
         setAuthenticatedSession({
+          user: response.data.user,
+          session: response.data.session,
+        });
+        auth?.setSessionData({
           user: response.data.user,
           session: response.data.session,
         });
@@ -119,9 +125,20 @@ export const LoginPage: React.FC = () => {
                 <p>Session ID: {authenticatedSession.session.sessionId}</p>
                 <p>Status: {authenticatedSession.user.status}</p>
               </div>
-              <div className="pt-2">
+              <div className="pt-2 space-y-2">
+                <Link
+                  to="/dashboard"
+                  className="w-full py-2.5 px-4 bg-green-600 hover:bg-green-700 text-white font-medium text-sm rounded-xl transition-all shadow-md shadow-green-200 inline-flex items-center justify-center space-x-2"
+                >
+                  <span>Go to Dashboard</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
                 <button
-                  onClick={() => setAuthenticatedSession(null)}
+                  onClick={async () => {
+                    await logoutUser().catch(() => {});
+                    auth?.setSessionData(null);
+                    setAuthenticatedSession(null);
+                  }}
                   className="w-full py-2.5 px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium text-sm rounded-xl transition-all"
                 >
                   Sign Out

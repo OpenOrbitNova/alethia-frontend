@@ -47,3 +47,4 @@ export const PasswordRequirements: React.FC<PasswordRequirementsProps> = ({ pass
 export function isPasswordStrong(password: string): boolean {
   return requirements.every((r) => r.test(password));
 }
+

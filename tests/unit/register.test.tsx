@@ -20,6 +20,8 @@ describe('ALE-FE-001: Registration UI (/register)', () => {
     renderComponent();
 
     expect(screen.getByPlaceholderText('user@example.com')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Jane')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Doe')).toBeInTheDocument();
     expect(screen.getAllByPlaceholderText('••••••••••••')).toHaveLength(2);
     expect(screen.getByRole('button', { name: /register/i })).toBeInTheDocument();
   });
@@ -46,12 +48,14 @@ describe('ALE-FE-001: Registration UI (/register)', () => {
   });
 
   it('should transition to successful registration state upon successful API response', async () => {
-    vi.spyOn(authService, 'registerUser').mockResolvedValue({
+    const registerSpy = vi.spyOn(authService, 'registerUser').mockResolvedValue({
       status: 'success',
       data: {
         user: {
           id: 'usr_123',
           email: 'valid@example.com',
+          firstName: 'Jane',
+          lastName: 'Doe',
           status: 'ACTIVE',
         },
       },
@@ -59,10 +63,14 @@ describe('ALE-FE-001: Registration UI (/register)', () => {
 
     renderComponent();
 
+    const firstNameInput = screen.getByPlaceholderText('Jane');
+    const lastNameInput = screen.getByPlaceholderText('Doe');
     const emailInput = screen.getByPlaceholderText('user@example.com');
     const passwordInputs = screen.getAllByPlaceholderText('••••••••••••');
     const submitBtn = screen.getByRole('button', { name: /register/i });
 
+    fireEvent.change(firstNameInput, { target: { value: 'Jane' } });
+    fireEvent.change(lastNameInput, { target: { value: 'Doe' } });
     fireEvent.change(emailInput, { target: { value: 'valid@example.com' } });
     fireEvent.change(passwordInputs[0], { target: { value: 'StrongPass123!' } });
     fireEvent.change(passwordInputs[1], { target: { value: 'StrongPass123!' } });
@@ -70,6 +78,12 @@ describe('ALE-FE-001: Registration UI (/register)', () => {
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
+      expect(registerSpy).toHaveBeenCalledWith({
+        email: 'valid@example.com',
+        password: 'StrongPass123!',
+        firstName: 'Jane',
+        lastName: 'Doe',
+      });
       expect(screen.getByText('Registration Successful!')).toBeInTheDocument();
       expect(screen.getByText(/valid@example.com/)).toBeInTheDocument();
       expect(screen.getByRole('link', { name: /proceed to login/i })).toBeInTheDocument();
