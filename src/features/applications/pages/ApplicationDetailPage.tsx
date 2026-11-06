@@ -29,6 +29,7 @@ import {
 import { RedirectUrisManager } from '../components/RedirectUrisManager';
 import { AllowedOriginsManager } from '../components/AllowedOriginsManager';
 import { AuthenticationMethodsManager } from '../components/AuthenticationMethodsManager';
+import { ApplicationUsersManager } from '../components/ApplicationUsersManager';
 import { ApiClientError } from '../../../services/apiClient';
 
 export const ApplicationDetailPage: React.FC = () => {
@@ -185,7 +186,7 @@ export const ApplicationDetailPage: React.FC = () => {
     { id: 'authentication', label: 'Authentication', icon: Shield, active: activeTab === 'authentication', disabled: false },
     { id: 'redirects', label: 'Redirect URIs', icon: Globe, active: activeTab === 'redirects', disabled: false },
     { id: 'origins', label: 'Allowed Origins', icon: Radio, active: activeTab === 'origins', disabled: false },
-    { id: 'users', label: 'Users', icon: Users, active: false, disabled: true, badge: 'Soon' },
+    { id: 'users', label: 'Users', icon: Users, active: activeTab === 'users', disabled: false },
     { id: 'sessions', label: 'Sessions', icon: Clock, active: false, disabled: true, badge: 'Soon' },
     { id: 'settings', label: 'Settings', icon: Settings, active: activeTab === 'settings', disabled: false },
   ];
@@ -482,6 +483,11 @@ export const ApplicationDetailPage: React.FC = () => {
               {/* Allowed Origins Tab (ALE-FE-010) */}
               {activeTab === 'origins' && (
                 <AllowedOriginsManager applicationId={application.id} />
+              )}
+
+              {/* Users Tab (ALE-FE-025) */}
+              {activeTab === 'users' && (
+                <ApplicationUsersManager applicationId={application.id} />
               )}
 
               {/* Settings Tab */}

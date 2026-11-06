@@ -12,8 +12,12 @@ import { ApplicationDetailPage } from '../features/applications/pages/Applicatio
 import { AuthenticationPage } from '../features/applications/pages/AuthenticationPage';
 import { RedirectUrisPage } from '../features/applications/pages/RedirectUrisPage';
 import { AllowedOriginsPage } from '../features/applications/pages/AllowedOriginsPage';
+import { ApplicationUsersPage } from '../features/applications/pages/ApplicationUsersPage';
 import { HostedAuthorizationPage } from '../features/oauth/pages/HostedAuthorizationPage';
 import { ActiveSessionsPage } from '../features/settings/pages/ActiveSessionsPage';
+import { SecurityDashboardPage } from '../features/settings/pages/SecurityDashboardPage';
+import { LoginHistoryPage } from '../features/settings/pages/LoginHistoryPage';
+import { ConnectedAccountsPage } from '../features/settings/pages/ConnectedAccountsPage';
 
 export const router = createBrowserRouter([
   {
@@ -77,11 +81,27 @@ export const router = createBrowserRouter([
     element: <AllowedOriginsPage />,
   },
   {
+    path: '/organizations/:idOrSlug/applications/:applicationId/users',
+    element: <ApplicationUsersPage />,
+  },
+  {
     path: '/oauth/authorize',
     element: <HostedAuthorizationPage />,
   },
   {
+    path: '/settings/security',
+    element: <SecurityDashboardPage />,
+  },
+  {
     path: '/settings/security/sessions',
     element: <ActiveSessionsPage />,
+  },
+  {
+    path: '/settings/security/login-history',
+    element: <LoginHistoryPage />,
+  },
+  {
+    path: '/settings/security/connected-accounts',
+    element: <ConnectedAccountsPage />,
   },
 ]);

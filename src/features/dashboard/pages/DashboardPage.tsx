@@ -90,6 +90,13 @@ export const DashboardPage: React.FC = () => {
               <p className="text-xs text-gray-500">{user?.email}</p>
             </div>
             <Link
+              to="/settings/security"
+              className="inline-flex items-center px-3.5 py-2 border border-gray-300 text-sm font-medium rounded-xl text-gray-700 bg-white hover:bg-gray-50 transition-colors shadow-sm"
+            >
+              <ShieldCheck className="w-4 h-4 mr-2 text-indigo-600" />
+              Security
+            </Link>
+            <Link
               to="/settings/security/sessions"
               className="inline-flex items-center px-3.5 py-2 border border-gray-300 text-sm font-medium rounded-xl text-gray-700 bg-white hover:bg-gray-50 transition-colors shadow-sm"
             >
