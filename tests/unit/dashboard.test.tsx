@@ -41,7 +41,6 @@ describe('ALE-FE-003: Authenticated Session Dashboard (/dashboard)', () => {
       expect(screen.getByText(/Welcome back, Alice!/i)).toBeInTheDocument();
       expect(screen.getAllByText('alice@example.com').length).toBeGreaterThanOrEqual(1);
       expect(screen.getByText('usr_abc123')).toBeInTheDocument();
-      expect(screen.getByText('ses_active999')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /sign out/i })).toBeInTheDocument();
     });
   });

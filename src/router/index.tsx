@@ -13,6 +13,7 @@ import { AuthenticationPage } from '../features/applications/pages/Authenticatio
 import { RedirectUrisPage } from '../features/applications/pages/RedirectUrisPage';
 import { AllowedOriginsPage } from '../features/applications/pages/AllowedOriginsPage';
 import { HostedAuthorizationPage } from '../features/oauth/pages/HostedAuthorizationPage';
+import { ActiveSessionsPage } from '../features/settings/pages/ActiveSessionsPage';
 
 export const router = createBrowserRouter([
   {
@@ -78,5 +79,9 @@ export const router = createBrowserRouter([
   {
     path: '/oauth/authorize',
     element: <HostedAuthorizationPage />,
+  },
+  {
+    path: '/settings/security/sessions',
+    element: <ActiveSessionsPage />,
   },
 ]);
