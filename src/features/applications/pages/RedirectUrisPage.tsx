@@ -79,3 +79,4 @@ export const RedirectUrisPage: React.FC = () => {
     </div>
   );
 };
+

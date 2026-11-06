@@ -191,3 +191,51 @@ export async function deleteAllowedOrigin(
   );
 }
 
+export interface AuthMethodStatus {
+  enabled: boolean;
+  configured: boolean;
+  available: boolean;
+}
+
+export interface ApplicationAuthMethods {
+  password: AuthMethodStatus;
+  google: AuthMethodStatus;
+  github: AuthMethodStatus;
+}
+
+export interface AuthenticationMethodsData {
+  applicationId: string;
+  methods: ApplicationAuthMethods;
+}
+
+export interface UpdateAuthenticationMethodsPayload {
+  password?: boolean;
+  google?: boolean;
+  github?: boolean;
+}
+
+export async function getAuthenticationMethods(
+  applicationId: string,
+): Promise<ApiResponse<AuthenticationMethodsData>> {
+  return request<ApiResponse<AuthenticationMethodsData>>(
+    `/api/v1/applications/${applicationId}/authentication`,
+    {
+      method: 'GET',
+    },
+  );
+}
+
+export async function updateAuthenticationMethods(
+  applicationId: string,
+  payload: UpdateAuthenticationMethodsPayload,
+): Promise<ApiResponse<AuthenticationMethodsData>> {
+  return request<ApiResponse<AuthenticationMethodsData>>(
+    `/api/v1/applications/${applicationId}/authentication`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+

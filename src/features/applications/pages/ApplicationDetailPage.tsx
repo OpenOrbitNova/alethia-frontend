@@ -28,6 +28,7 @@ import {
 } from '../services/applicationService';
 import { RedirectUrisManager } from '../components/RedirectUrisManager';
 import { AllowedOriginsManager } from '../components/AllowedOriginsManager';
+import { AuthenticationMethodsManager } from '../components/AuthenticationMethodsManager';
 import { ApiClientError } from '../../../services/apiClient';
 
 export const ApplicationDetailPage: React.FC = () => {
@@ -456,52 +457,21 @@ export const ApplicationDetailPage: React.FC = () => {
                 </div>
               )}
 
-              {/* Authentication Tab */}
+              {/* Authentication Tab (ALE-FE-011) */}
               {activeTab === 'authentication' && (
-                <div className="bg-white rounded-2xl border border-gray-200 p-6 sm:p-8 shadow-sm space-y-6">
-                  <div>
-                    <h2 className="text-base font-bold text-gray-900">Authentication Policy</h2>
-                    <p className="text-sm text-gray-500 mt-1">
-                      Allowed identity providers and credentials for users of this application.
-                    </p>
-                  </div>
-
-                  <div className="space-y-3">
-                    {['PASSWORD', 'GOOGLE', 'GITHUB'].map((method) => {
-                      const isEnabled = application.authMethods.includes(method as AuthMethod);
-                      return (
-                        <div
-                          key={method}
-                          className="flex items-center justify-between p-4 rounded-xl border border-gray-200 bg-gray-50"
-                        >
-                          <div>
-                            <span className="text-sm font-semibold text-gray-900 block">
-                              {method === 'PASSWORD'
-                                ? 'Email & Password'
-                                : method === 'GOOGLE'
-                                  ? 'Google Sign-In'
-                                  : 'GitHub Sign-In'}
-                            </span>
-                            <span className="text-xs text-gray-500">
-                              {method === 'PASSWORD'
-                                ? 'Standard credentials with Argon2id hashing'
-                                : `OAuth 2.0 federation via ${method}`}
-                            </span>
-                          </div>
-                          <span
-                            className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
-                              isEnabled
-                                ? 'bg-green-100 text-green-800'
-                                : 'bg-gray-200 text-gray-500'
-                            }`}
-                          >
-                            {isEnabled ? 'Enabled' : 'Disabled'}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
+                <AuthenticationMethodsManager
+                  applicationId={application.id}
+                  onUpdated={(methods) => {
+                    const updatedMethods: AuthMethod[] = [];
+                    if (methods.password?.enabled) updatedMethods.push('PASSWORD');
+                    if (methods.google?.enabled) updatedMethods.push('GOOGLE');
+                    if (methods.github?.enabled) updatedMethods.push('GITHUB');
+                    setApplication({
+                      ...application,
+                      authMethods: updatedMethods,
+                    });
+                  }}
+                />
               )}
 
               {/* Redirect URIs Tab (ALE-FE-009) */}

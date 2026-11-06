@@ -358,3 +358,4 @@ export const AllowedOriginsManager: React.FC<AllowedOriginsManagerProps> = ({
     </div>
   );
 };
+

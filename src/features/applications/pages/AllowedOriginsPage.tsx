@@ -79,3 +79,4 @@ export const AllowedOriginsPage: React.FC = () => {
     </div>
   );
 };
+
