@@ -32,6 +32,7 @@ import { AuthenticationMethodsManager } from '../components/AuthenticationMethod
 import { ApplicationUsersManager } from '../components/ApplicationUsersManager';
 import { ApplicationCredentialsManager } from '../components/ApplicationCredentialsManager';
 import { ApplicationIntegrationGuide } from '../components/ApplicationIntegrationGuide';
+import { ApplicationAccessPolicyManager } from '../components/ApplicationAccessPolicyManager';
 import { ApiClientError } from '../../../services/apiClient';
 
 export const ApplicationDetailPage: React.FC = () => {
@@ -49,6 +50,7 @@ export const ApplicationDetailPage: React.FC = () => {
     | 'overview'
     | 'credentials'
     | 'integration'
+    | 'policy'
     | 'authentication'
     | 'redirects'
     | 'origins'
@@ -187,6 +189,7 @@ export const ApplicationDetailPage: React.FC = () => {
     { id: 'overview', label: 'Overview', icon: Layers, active: activeTab === 'overview', disabled: false },
     { id: 'credentials', label: 'Credentials', icon: Lock, active: activeTab === 'credentials', disabled: false },
     { id: 'integration', label: 'Integration Guide', icon: Code, active: activeTab === 'integration', disabled: false },
+    { id: 'policy', label: 'Access Policy', icon: Shield, active: activeTab === 'policy', disabled: false },
     { id: 'authentication', label: 'Authentication', icon: Shield, active: activeTab === 'authentication', disabled: false },
     { id: 'redirects', label: 'Redirect URIs', icon: Globe, active: activeTab === 'redirects', disabled: false },
     { id: 'origins', label: 'Allowed Origins', icon: Radio, active: activeTab === 'origins', disabled: false },
@@ -420,6 +423,13 @@ export const ApplicationDetailPage: React.FC = () => {
               {/* Integration Guide Tab */}
               {activeTab === 'integration' && (
                 <ApplicationIntegrationGuide applicationId={application.id} />
+              )}
+
+              {/* Access Policy Tab (ALE-FE-031) */}
+              {activeTab === 'policy' && (
+                <div className="bg-slate-950 rounded-2xl border border-slate-800 p-6 sm:p-8 shadow-sm">
+                  <ApplicationAccessPolicyManager applicationId={application.id} />
+                </div>
               )}
 
               {/* Authentication Tab (ALE-FE-011) */}

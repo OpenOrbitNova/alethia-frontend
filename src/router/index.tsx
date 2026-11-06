@@ -14,6 +14,7 @@ import { RedirectUrisPage } from '../features/applications/pages/RedirectUrisPag
 import { AllowedOriginsPage } from '../features/applications/pages/AllowedOriginsPage';
 import { ApplicationUsersPage } from '../features/applications/pages/ApplicationUsersPage';
 import { HostedAuthorizationPage } from '../features/oauth/pages/HostedAuthorizationPage';
+import { HostedLoginPage } from '../features/oauth/pages/HostedLoginPage';
 import { ActiveSessionsPage } from '../features/settings/pages/ActiveSessionsPage';
 import { SecurityDashboardPage } from '../features/settings/pages/SecurityDashboardPage';
 import { LoginHistoryPage } from '../features/settings/pages/LoginHistoryPage';
@@ -87,6 +88,10 @@ export const router = createBrowserRouter([
   {
     path: '/oauth/authorize',
     element: <HostedAuthorizationPage />,
+  },
+  {
+    path: '/hosted-login',
+    element: <HostedLoginPage />,
   },
   {
     path: '/settings/security',
