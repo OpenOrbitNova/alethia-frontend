@@ -27,6 +27,10 @@ export const router = createBrowserRouter([
     element: <LoginPage />,
   },
   {
+    path: '/apps/:applicationId/login',
+    element: <LoginPage />,
+  },
+  {
     path: '/dashboard',
     element: <DashboardPage />,
   },

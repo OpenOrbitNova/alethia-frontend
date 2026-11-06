@@ -73,3 +73,25 @@ export async function logoutUser(): Promise<ApiResponse<{ message: string }>> {
     method: 'POST',
   });
 }
+
+export interface OAuthAuthorizeResponseData {
+  authorizationUrl: string;
+  state: string;
+}
+
+export async function initiateOAuthLogin(
+  provider: 'google' | 'github',
+  params: { applicationId: string; redirectUri?: string },
+): Promise<ApiResponse<OAuthAuthorizeResponseData>> {
+  const query = new URLSearchParams({ applicationId: params.applicationId });
+  if (params.redirectUri) {
+    query.set('redirectUri', params.redirectUri);
+  }
+  return request<ApiResponse<OAuthAuthorizeResponseData>>(
+    `/api/v1/auth/${provider}/authorize?${query.toString()}`,
+    {
+      method: 'GET',
+    },
+  );
+}
+
