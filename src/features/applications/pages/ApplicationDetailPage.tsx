@@ -33,6 +33,7 @@ import { ApplicationUsersManager } from '../components/ApplicationUsersManager';
 import { ApplicationCredentialsManager } from '../components/ApplicationCredentialsManager';
 import { ApplicationIntegrationGuide } from '../components/ApplicationIntegrationGuide';
 import { ApplicationAccessPolicyManager } from '../components/ApplicationAccessPolicyManager';
+import { ApplicationSessionsManager } from '../components/ApplicationSessionsManager';
 import { ApiClientError } from '../../../services/apiClient';
 
 export const ApplicationDetailPage: React.FC = () => {
@@ -185,7 +186,14 @@ export const ApplicationDetailPage: React.FC = () => {
     });
   };
 
-  const tabs = [
+  const tabs: Array<{
+    id: string;
+    label: string;
+    icon: React.ElementType;
+    active: boolean;
+    disabled: boolean;
+    badge?: string;
+  }> = [
     { id: 'overview', label: 'Overview', icon: Layers, active: activeTab === 'overview', disabled: false },
     { id: 'credentials', label: 'Credentials', icon: Lock, active: activeTab === 'credentials', disabled: false },
     { id: 'integration', label: 'Integration Guide', icon: Code, active: activeTab === 'integration', disabled: false },
@@ -194,7 +202,7 @@ export const ApplicationDetailPage: React.FC = () => {
     { id: 'redirects', label: 'Redirect URIs', icon: Globe, active: activeTab === 'redirects', disabled: false },
     { id: 'origins', label: 'Allowed Origins', icon: Radio, active: activeTab === 'origins', disabled: false },
     { id: 'users', label: 'Users', icon: Users, active: activeTab === 'users', disabled: false },
-    { id: 'sessions', label: 'Sessions', icon: Clock, active: false, disabled: true, badge: 'Soon' },
+    { id: 'sessions', label: 'Sessions', icon: Clock, active: activeTab === 'sessions', disabled: false },
     { id: 'settings', label: 'Settings', icon: Settings, active: activeTab === 'settings', disabled: false },
   ];
 
@@ -237,7 +245,25 @@ export const ApplicationDetailPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center space-x-3">
+          <div className="flex items-center space-x-2">
+            <Link
+              to="/dashboard"
+              className="text-xs font-medium text-gray-600 hover:text-gray-900 bg-gray-50 hover:bg-gray-100 border border-gray-200 px-3 py-1.5 rounded-xl transition-colors"
+            >
+              My Account
+            </Link>
+            <Link
+              to="/settings/security"
+              className="text-xs font-medium text-gray-600 hover:text-gray-900 bg-gray-50 hover:bg-gray-100 border border-gray-200 px-3 py-1.5 rounded-xl transition-colors"
+            >
+              Security
+            </Link>
+            <Link
+              to={`/organizations/${idOrSlug}`}
+              className="text-xs font-medium text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-1.5 rounded-xl transition-colors font-semibold"
+            >
+              Workspace
+            </Link>
             {application?.status !== 'DEACTIVATED' && (
               <button
                 type="button"
@@ -427,9 +453,7 @@ export const ApplicationDetailPage: React.FC = () => {
 
               {/* Access Policy Tab (ALE-FE-031) */}
               {activeTab === 'policy' && (
-                <div className="bg-slate-950 rounded-2xl border border-slate-800 p-6 sm:p-8 shadow-sm">
-                  <ApplicationAccessPolicyManager applicationId={application.id} />
-                </div>
+                <ApplicationAccessPolicyManager applicationId={application.id} />
               )}
 
               {/* Authentication Tab (ALE-FE-011) */}
@@ -462,6 +486,11 @@ export const ApplicationDetailPage: React.FC = () => {
               {/* Users Tab (ALE-FE-025) */}
               {activeTab === 'users' && (
                 <ApplicationUsersManager applicationId={application.id} />
+              )}
+
+              {/* Sessions Tab (ALE-FE-023) */}
+              {activeTab === 'sessions' && (
+                <ApplicationSessionsManager applicationId={application.id} />
               )}
 
               {/* Settings Tab */}

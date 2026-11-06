@@ -27,7 +27,7 @@ export const ApplicationIntegrationGuide: React.FC<ApplicationIntegrationGuidePr
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [activeCodeTab, setActiveCodeTab] = useState<'react' | 'node' | 'curl'>('react');
+  const [activeCodeTab, setActiveCodeTab] = useState<'hosted-login' | 'react' | 'node' | 'curl'>('react');
 
   useEffect(() => {
     let isMounted = true;
@@ -92,7 +92,13 @@ export const ApplicationIntegrationGuide: React.FC<ApplicationIntegrationGuidePr
     );
   }
 
+  const baseUrl = metadata.tokenEndpoint.replace(/\/api\/v1\/oauth\/token$/, '');
+  const hostedSessionEndpoint = `${baseUrl}/api/v1/hosted-login/sessions`;
+  const hostedLoginUrl = `${baseUrl.replace(/:\d+$/, ':5173')}/hosted-login?token={bootstrapToken}`;
+
   const endpoints = [
+    { label: 'Hosted Login Session API (Epic 28)', key: 'hosted-session', url: hostedSessionEndpoint },
+    { label: 'Hosted Login UI URL', key: 'hosted-url', url: hostedLoginUrl },
     { label: 'Authorization Endpoint', key: 'auth', url: metadata.authorizationEndpoint },
     { label: 'Token Endpoint', key: 'token', url: metadata.tokenEndpoint },
     { label: 'UserInfo Endpoint', key: 'userinfo', url: metadata.userinfoEndpoint },
@@ -104,6 +110,81 @@ export const ApplicationIntegrationGuide: React.FC<ApplicationIntegrationGuidePr
     metadata.redirectUris.length > 0
       ? metadata.redirectUris[0]
       : 'https://your-app.example.com/callback';
+
+  const hostedLoginSnippet = `// Complete Epic 28 Flow: Server-to-Server Hosted Login & Token Exchange
+import express from 'express';
+
+const app = express();
+const ALETHIA_API = '${baseUrl}';
+const CLIENT_ID = '${metadata.clientId}';
+const CLIENT_SECRET = process.env.ALETHIA_CLIENT_SECRET;
+const REDIRECT_URI = '${primaryRedirectUri}';
+
+// 1. Get Application Access Token (client_credentials)
+async function getApplicationToken() {
+  const res = await fetch(\`\${ALETHIA_API}/api/v1/oauth/token\`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      grant_type: 'client_credentials',
+      client_id: CLIENT_ID,
+      client_secret: CLIENT_SECRET,
+    }),
+  });
+  const data = await res.json();
+  return data.access_token; // Application token (token_type: 'application')
+}
+
+// 2. Initiate Hosted Login Session & Redirect User
+app.get('/login', async (req, res) => {
+  const appToken = await getApplicationToken();
+  const state = crypto.randomUUID();
+
+  const sessionRes = await fetch(\`\${ALETHIA_API}/api/v1/hosted-login/sessions\`, {
+    method: 'POST',
+    headers: {
+      'Authorization': \`Bearer \${appToken}\`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      redirect_uri: REDIRECT_URI,
+      state,
+    }),
+  });
+  const session = await sessionRes.json();
+  // Redirect end-user to Alethia's Hosted Login UI with single-use bootstrap token
+  res.redirect(session.data.login_url);
+});
+
+// 3. Receive OAuth Callback & Exchange Code for Tokens
+app.get('/callback', async (req, res) => {
+  const { code, state, error, error_description } = req.query;
+  if (error) {
+    return res.status(400).send(\`Authentication error: \${error_description || error}\`);
+  }
+
+  // Exchange authorization code for tokens
+  const tokenRes = await fetch(\`\${ALETHIA_API}/api/v1/oauth/token\`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      client_id: CLIENT_ID,
+      client_secret: CLIENT_SECRET,
+      code: String(code),
+      redirect_uri: REDIRECT_URI,
+    }),
+  });
+  const tokens = await tokenRes.json();
+
+  // Retrieve authenticated UserInfo
+  const userinfoRes = await fetch(\`\${ALETHIA_API}/api/v1/oauth/userinfo\`, {
+    headers: { 'Authorization': \`Bearer \${tokens.access_token}\` },
+  });
+  const user = await userinfoRes.json();
+
+  res.json({ message: 'Authentication successful', user, tokens });
+});`;
 
   const reactSnippet = `// 1. Redirect user to Alethia OAuth with PKCE
 const state = crypto.randomUUID();
@@ -326,6 +407,18 @@ curl -X GET "${metadata.userinfoEndpoint}" \\
           <div className="flex items-center bg-gray-100 p-1 rounded-xl">
             <button
               type="button"
+              data-testid="tab-hosted-login"
+              onClick={() => setActiveCodeTab('hosted-login')}
+              className={`px-3 py-1 text-xs font-semibold rounded-lg transition-colors ${
+                activeCodeTab === 'hosted-login'
+                  ? 'bg-white text-gray-900 shadow-xs'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              Hosted Login (Epic 28)
+            </button>
+            <button
+              type="button"
               data-testid="tab-react"
               onClick={() => setActiveCodeTab('react')}
               className={`px-3 py-1 text-xs font-semibold rounded-lg transition-colors ${
@@ -368,6 +461,7 @@ curl -X GET "${metadata.userinfoEndpoint}" \\
             data-testid="code-snippet-display"
             className="p-4 sm:p-5 rounded-2xl bg-gray-900 text-gray-100 text-xs font-mono overflow-x-auto leading-relaxed border border-gray-800 shadow-inner"
           >
+            {activeCodeTab === 'hosted-login' && hostedLoginSnippet}
             {activeCodeTab === 'react' && reactSnippet}
             {activeCodeTab === 'node' && nodeSnippet}
             {activeCodeTab === 'curl' && curlSnippet}
@@ -378,11 +472,13 @@ curl -X GET "${metadata.userinfoEndpoint}" \\
             data-testid="copy-code-button"
             onClick={() =>
               handleCopy(
-                activeCodeTab === 'react'
+                activeCodeTab === 'hosted-login'
+                  ? hostedLoginSnippet
+                  : activeCodeTab === 'react'
                   ? reactSnippet
                   : activeCodeTab === 'node'
-                    ? nodeSnippet
-                    : curlSnippet,
+                  ? nodeSnippet
+                  : curlSnippet,
                 'code',
               )
             }

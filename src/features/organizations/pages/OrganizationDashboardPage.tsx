@@ -20,6 +20,7 @@ import {
   OrganizationDto,
   OrganizationMemberRole,
 } from '../services/organizationService';
+import { OrganizationAuditLogs } from '../components/OrganizationAuditLogs';
 import { ApiClientError } from '../../../services/apiClient';
 
 export const OrganizationDashboardPage: React.FC = () => {
@@ -32,7 +33,7 @@ export const OrganizationDashboardPage: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isUnauthorized, setIsUnauthorized] = useState<boolean>(false);
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'settings'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'settings' | 'audit'>('overview');
 
   useEffect(() => {
     if (!idOrSlug) return;
@@ -69,13 +70,20 @@ export const OrganizationDashboardPage: React.FC = () => {
     fetchOrg();
   }, [idOrSlug]);
 
-  const navItems = [
+  const navItems: Array<{
+    id: string;
+    label: string;
+    icon: React.ElementType;
+    active: boolean;
+    disabled: boolean;
+    link?: string;
+    badge?: string;
+  }> = [
     { id: 'overview', label: 'Overview', icon: Layers, active: activeTab === 'overview', disabled: false },
     { id: 'apps', label: 'Applications', icon: KeyRound, active: false, disabled: false, link: `/organizations/${idOrSlug}/applications` },
     { id: 'members', label: 'Members', icon: Users, active: false, disabled: false, link: `/organizations/${idOrSlug}/members` },
-    { id: 'auth', label: 'Authentication', icon: KeyRound, active: false, disabled: true, badge: 'Soon' },
-    { id: 'security', label: 'Security', icon: ShieldAlert, active: false, disabled: true, badge: 'Soon' },
-    { id: 'audit', label: 'Audit Logs', icon: History, active: false, disabled: true, badge: 'Soon' },
+    { id: 'audit', label: 'Audit Logs', icon: History, active: activeTab === 'audit', disabled: false },
+    { id: 'security', label: 'Security Center', icon: ShieldAlert, active: false, disabled: false, link: '/settings/security' },
     { id: 'settings', label: 'Settings', icon: Settings, active: activeTab === 'settings', disabled: false },
   ];
 
@@ -116,12 +124,24 @@ export const OrganizationDashboardPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center space-x-3">
+          <div className="flex items-center space-x-2">
             <Link
-              to="/organizations"
+              to="/dashboard"
               className="text-xs font-medium text-gray-600 hover:text-gray-900 bg-gray-50 hover:bg-gray-100 border border-gray-200 px-3 py-1.5 rounded-xl transition-colors"
             >
-              Switch Workspace
+              My Account
+            </Link>
+            <Link
+              to="/settings/security"
+              className="text-xs font-medium text-gray-600 hover:text-gray-900 bg-gray-50 hover:bg-gray-100 border border-gray-200 px-3 py-1.5 rounded-xl transition-colors"
+            >
+              Security
+            </Link>
+            <Link
+              to="/organizations"
+              className="text-xs font-medium text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-1.5 rounded-xl transition-colors font-semibold"
+            >
+              Workspaces
             </Link>
           </div>
         </div>
@@ -140,7 +160,7 @@ export const OrganizationDashboardPage: React.FC = () => {
                   onClick={() => {
                     if (item.link) {
                       navigate(item.link);
-                    } else if (!item.disabled && (item.id === 'overview' || item.id === 'settings')) {
+                    } else if (!item.disabled && (item.id === 'overview' || item.id === 'settings' || item.id === 'audit')) {
                       setActiveTab(item.id);
                     }
                   }}
@@ -279,6 +299,10 @@ export const OrganizationDashboardPage: React.FC = () => {
                     </div>
                   </div>
                 </>
+              )}
+
+              {activeTab === 'audit' && (
+                <OrganizationAuditLogs organizationId={org?.id || idOrSlug || ''} />
               )}
 
               {activeTab === 'settings' && (
