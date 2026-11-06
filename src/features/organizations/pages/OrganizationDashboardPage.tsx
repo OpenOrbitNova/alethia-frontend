@@ -71,7 +71,7 @@ export const OrganizationDashboardPage: React.FC = () => {
 
   const navItems = [
     { id: 'overview', label: 'Overview', icon: Layers, active: activeTab === 'overview', disabled: false },
-    { id: 'apps', label: 'Applications', icon: KeyRound, active: false, disabled: true, badge: 'Epic 6' },
+    { id: 'apps', label: 'Applications', icon: KeyRound, active: false, disabled: false, link: `/organizations/${idOrSlug}/applications` },
     { id: 'members', label: 'Members', icon: Users, active: false, disabled: false, link: `/organizations/${idOrSlug}/members` },
     { id: 'auth', label: 'Authentication', icon: KeyRound, active: false, disabled: true, badge: 'Soon' },
     { id: 'security', label: 'Security', icon: ShieldAlert, active: false, disabled: true, badge: 'Soon' },

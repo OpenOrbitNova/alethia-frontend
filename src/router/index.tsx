@@ -6,6 +6,9 @@ import { OrganizationListPage } from '../features/organizations/pages/Organizati
 import { CreateOrganizationPage } from '../features/organizations/pages/CreateOrganizationPage';
 import { OrganizationDashboardPage } from '../features/organizations/pages/OrganizationDashboardPage';
 import { MembersPage } from '../features/organizations/pages/MembersPage';
+import { ApplicationsListPage } from '../features/applications/pages/ApplicationsListPage';
+import { CreateApplicationPage } from '../features/applications/pages/CreateApplicationPage';
+import { ApplicationDetailPage } from '../features/applications/pages/ApplicationDetailPage';
 
 export const router = createBrowserRouter([
   {
@@ -39,5 +42,17 @@ export const router = createBrowserRouter([
   {
     path: '/organizations/:idOrSlug/members',
     element: <MembersPage />,
+  },
+  {
+    path: '/organizations/:idOrSlug/applications',
+    element: <ApplicationsListPage />,
+  },
+  {
+    path: '/organizations/:idOrSlug/applications/new',
+    element: <CreateApplicationPage />,
+  },
+  {
+    path: '/organizations/:idOrSlug/applications/:applicationId',
+    element: <ApplicationDetailPage />,
   },
 ]);
