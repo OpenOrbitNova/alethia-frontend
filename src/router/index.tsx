@@ -12,6 +12,7 @@ import { ApplicationDetailPage } from '../features/applications/pages/Applicatio
 import { AuthenticationPage } from '../features/applications/pages/AuthenticationPage';
 import { RedirectUrisPage } from '../features/applications/pages/RedirectUrisPage';
 import { AllowedOriginsPage } from '../features/applications/pages/AllowedOriginsPage';
+import { HostedAuthorizationPage } from '../features/oauth/pages/HostedAuthorizationPage';
 
 export const router = createBrowserRouter([
   {
@@ -73,5 +74,9 @@ export const router = createBrowserRouter([
   {
     path: '/organizations/:idOrSlug/applications/:applicationId/allowed-origins',
     element: <AllowedOriginsPage />,
+  },
+  {
+    path: '/oauth/authorize',
+    element: <HostedAuthorizationPage />,
   },
 ]);
