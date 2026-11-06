@@ -12,6 +12,7 @@ export interface ApplicationDto {
   clientId: string;
   status: ApplicationStatus;
   authMethods: AuthMethod[];
+  clientSecretRotatedAt?: string;
   createdAt: string;
   updatedAt: string;
 }

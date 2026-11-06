@@ -17,7 +17,7 @@ import {
   Settings,
   Trash2,
   CheckCircle2,
-  Info,
+  Code,
 } from 'lucide-react';
 import {
   getApplication,
@@ -30,6 +30,8 @@ import { RedirectUrisManager } from '../components/RedirectUrisManager';
 import { AllowedOriginsManager } from '../components/AllowedOriginsManager';
 import { AuthenticationMethodsManager } from '../components/AuthenticationMethodsManager';
 import { ApplicationUsersManager } from '../components/ApplicationUsersManager';
+import { ApplicationCredentialsManager } from '../components/ApplicationCredentialsManager';
+import { ApplicationIntegrationGuide } from '../components/ApplicationIntegrationGuide';
 import { ApiClientError } from '../../../services/apiClient';
 
 export const ApplicationDetailPage: React.FC = () => {
@@ -46,6 +48,7 @@ export const ApplicationDetailPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<
     | 'overview'
     | 'credentials'
+    | 'integration'
     | 'authentication'
     | 'redirects'
     | 'origins'
@@ -183,6 +186,7 @@ export const ApplicationDetailPage: React.FC = () => {
   const tabs = [
     { id: 'overview', label: 'Overview', icon: Layers, active: activeTab === 'overview', disabled: false },
     { id: 'credentials', label: 'Credentials', icon: Lock, active: activeTab === 'credentials', disabled: false },
+    { id: 'integration', label: 'Integration Guide', icon: Code, active: activeTab === 'integration', disabled: false },
     { id: 'authentication', label: 'Authentication', icon: Shield, active: activeTab === 'authentication', disabled: false },
     { id: 'redirects', label: 'Redirect URIs', icon: Globe, active: activeTab === 'redirects', disabled: false },
     { id: 'origins', label: 'Allowed Origins', icon: Radio, active: activeTab === 'origins', disabled: false },
@@ -405,57 +409,17 @@ export const ApplicationDetailPage: React.FC = () => {
 
               {/* Credentials Tab */}
               {activeTab === 'credentials' && (
-                <div className="bg-white rounded-2xl border border-gray-200 p-6 sm:p-8 shadow-sm space-y-6">
-                  <div>
-                    <h2 className="text-base font-bold text-gray-900">OAuth / API Credentials</h2>
-                    <p className="text-sm text-gray-500 mt-1">
-                      Manage client identification and secret authorization for this application.
-                    </p>
-                  </div>
+                <ApplicationCredentialsManager
+                  application={application}
+                  onApplicationUpdated={(updated) => {
+                    setApplication((prev) => (prev ? { ...prev, ...updated } : prev));
+                  }}
+                />
+              )}
 
-                  {/* Client ID */}
-                  <div className="bg-gray-50 rounded-xl p-4 border border-gray-200">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-gray-500 block mb-1">
-                      Client ID (Public)
-                    </label>
-                    <div className="flex items-center justify-between">
-                      <code className="text-sm font-mono text-gray-800 select-all">
-                        {application.clientId}
-                      </code>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(application.clientId)}
-                        className="flex items-center space-x-1 px-3 py-1.5 rounded-lg border border-gray-300 hover:bg-white text-xs font-medium text-gray-700 transition-colors"
-                      >
-                        {copiedClientId ? (
-                          <>
-                            <Check className="w-3.5 h-3.5 text-green-600" />
-                            <span className="text-green-600">Copied</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-3.5 h-3.5" />
-                            <span>Copy</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Client Secret Notice */}
-                  <div className="bg-amber-50/70 rounded-xl p-4 border border-amber-200 flex items-start space-x-3">
-                    <Info className="w-5 h-5 flex-shrink-0 text-amber-600 mt-0.5" />
-                    <div className="text-xs text-amber-900 leading-relaxed">
-                      <span className="font-semibold block text-amber-950 mb-0.5">
-                        Client Secret is Confidential
-                      </span>
-                      Your Client Secret was presented only once during application creation and is
-                      cryptographically hashed using Argon2id in our database. Alethia does not store
-                      or display plaintext secrets. Secret rotation capabilities will be available in
-                      subsequent epics.
-                    </div>
-                  </div>
-                </div>
+              {/* Integration Guide Tab */}
+              {activeTab === 'integration' && (
+                <ApplicationIntegrationGuide applicationId={application.id} />
               )}
 
               {/* Authentication Tab (ALE-FE-011) */}
