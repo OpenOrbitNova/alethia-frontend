@@ -290,6 +290,79 @@ describe('Epic 8: Application Authentication Methods UI (ALE-FE-011)', () => {
         expect(s).toBeDisabled();
       });
     });
+
+    it('should open configuration modal, display callback URI, and successfully save credentials', async () => {
+      vi.spyOn(appService, 'getAuthenticationMethods').mockResolvedValue({
+        status: 'success',
+        data: {
+          applicationId: appId,
+          methods: mockMethodsInitial, // Google is not configured
+        },
+      });
+
+      const saveSpy = vi.spyOn(appService, 'saveProviderConfig').mockResolvedValue({
+        status: 'success',
+        data: {
+          provider: {
+            provider: 'GOOGLE',
+            clientId: '12345.apps.googleusercontent.com',
+            scopes: ['openid', 'email', 'profile'],
+            enabled: true,
+          },
+        },
+      });
+
+      const updateMethodsSpy = vi.spyOn(appService, 'updateAuthenticationMethods').mockResolvedValue({
+        status: 'success',
+        data: {
+          applicationId: appId,
+          methods: {
+            ...mockMethodsInitial,
+            google: { enabled: true, configured: true, available: true },
+          },
+        },
+      });
+
+      render(
+        <MemoryRouter>
+          <AuthenticationMethodsManager applicationId={appId} />
+        </MemoryRouter>,
+      );
+
+      await screen.findByRole('heading', { name: /Google OAuth 2\.0/i });
+
+      // Click "Configure Provider"
+      const configureBtn = screen.getByRole('button', { name: /configure provider/i });
+      fireEvent.click(configureBtn);
+
+      // Verify modal is visible with title and callback redirect URI
+      expect(screen.getByRole('heading', { name: /Configure Google OAuth 2\.0/i })).toBeInTheDocument();
+      expect(screen.getByText(/Authorized Callback \/ Redirect URI/i)).toBeInTheDocument();
+      expect(screen.getByText(new RegExp(`/api/v1/auth/google/callback`))).toBeInTheDocument();
+
+      // Enter Client ID and Client Secret
+      const clientIdInput = screen.getByLabelText(/Client ID/i);
+      const clientSecretInput = screen.getByLabelText(/Client Secret/i);
+
+      fireEvent.change(clientIdInput, { target: { value: 'my-google-client-id.apps.googleusercontent.com' } });
+      fireEvent.change(clientSecretInput, { target: { value: 'GOCSPX-mySuperSecret' } });
+
+      // Click "Save Configuration"
+      const saveBtn = screen.getByRole('button', { name: /Save Configuration/i });
+      fireEvent.click(saveBtn);
+
+      await waitFor(() => {
+        expect(saveSpy).toHaveBeenCalledWith(appId, 'google', {
+          clientId: 'my-google-client-id.apps.googleusercontent.com',
+          clientSecret: 'GOCSPX-mySuperSecret',
+          scopes: ['openid', 'email', 'profile'],
+          enabled: true,
+        });
+      });
+
+      expect(updateMethodsSpy).toHaveBeenCalledWith(appId, { google: true });
+      expect(await screen.findByText(/google oauth 2\.0 configuration saved successfully/i)).toBeInTheDocument();
+    });
   });
 
   describe('AuthenticationPage Component', () => {

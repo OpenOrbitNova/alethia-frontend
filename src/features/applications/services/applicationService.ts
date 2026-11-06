@@ -238,4 +238,59 @@ export async function updateAuthenticationMethods(
   );
 }
 
+export interface ProviderConfigDto {
+  provider: string;
+  clientId: string;
+  scopes: string[];
+  enabled: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface SaveProviderConfigRequest {
+  clientId?: string;
+  clientSecret?: string;
+  scopes?: string[];
+  enabled?: boolean;
+}
+
+export async function getProviderConfig(
+  applicationId: string,
+  provider: string,
+): Promise<ApiResponse<{ provider: ProviderConfigDto }>> {
+  return request<ApiResponse<{ provider: ProviderConfigDto }>>(
+    `/api/v1/applications/${applicationId}/providers/${provider.toUpperCase()}`,
+    {
+      method: 'GET',
+    },
+  );
+}
+
+export async function saveProviderConfig(
+  applicationId: string,
+  provider: string,
+  payload: SaveProviderConfigRequest,
+): Promise<ApiResponse<{ provider: ProviderConfigDto }>> {
+  return request<ApiResponse<{ provider: ProviderConfigDto }>>(
+    `/api/v1/applications/${applicationId}/providers/${provider.toUpperCase()}`,
+    {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export async function deleteProviderConfig(
+  applicationId: string,
+  provider: string,
+): Promise<ApiResponse<{ message: string }>> {
+  return request<ApiResponse<{ message: string }>>(
+    `/api/v1/applications/${applicationId}/providers/${provider.toUpperCase()}`,
+    {
+      method: 'DELETE',
+    },
+  );
+}
+
+
 
