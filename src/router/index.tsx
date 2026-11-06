@@ -9,6 +9,8 @@ import { MembersPage } from '../features/organizations/pages/MembersPage';
 import { ApplicationsListPage } from '../features/applications/pages/ApplicationsListPage';
 import { CreateApplicationPage } from '../features/applications/pages/CreateApplicationPage';
 import { ApplicationDetailPage } from '../features/applications/pages/ApplicationDetailPage';
+import { RedirectUrisPage } from '../features/applications/pages/RedirectUrisPage';
+import { AllowedOriginsPage } from '../features/applications/pages/AllowedOriginsPage';
 
 export const router = createBrowserRouter([
   {
@@ -54,5 +56,13 @@ export const router = createBrowserRouter([
   {
     path: '/organizations/:idOrSlug/applications/:applicationId',
     element: <ApplicationDetailPage />,
+  },
+  {
+    path: '/organizations/:idOrSlug/applications/:applicationId/redirect-uris',
+    element: <RedirectUrisPage />,
+  },
+  {
+    path: '/organizations/:idOrSlug/applications/:applicationId/allowed-origins',
+    element: <AllowedOriginsPage />,
   },
 ]);

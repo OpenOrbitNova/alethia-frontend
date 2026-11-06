@@ -38,6 +38,28 @@ export interface UpdateApplicationRequest {
   authMethods?: AuthMethod[];
 }
 
+export interface RedirectUriDto {
+  id: string;
+  applicationId: string;
+  uri: string;
+  createdAt: string;
+}
+
+export interface AllowedOriginDto {
+  id: string;
+  applicationId: string;
+  origin: string;
+  createdAt: string;
+}
+
+export interface AddRedirectUriRequest {
+  uri: string;
+}
+
+export interface AddAllowedOriginRequest {
+  origin: string;
+}
+
 export async function getApplications(
   organizationId: string,
 ): Promise<ApiResponse<{ applications: ApplicationDto[] }>> {
@@ -96,3 +118,76 @@ export async function deleteApplication(
     },
   );
 }
+
+export async function getRedirectUris(
+  applicationId: string,
+): Promise<ApiResponse<{ redirectUris: RedirectUriDto[] }>> {
+  return request<ApiResponse<{ redirectUris: RedirectUriDto[] }>>(
+    `/api/v1/applications/${applicationId}/redirect-uris`,
+    {
+      method: 'GET',
+    },
+  );
+}
+
+export async function addRedirectUri(
+  applicationId: string,
+  payload: AddRedirectUriRequest,
+): Promise<ApiResponse<{ redirectUri: RedirectUriDto }>> {
+  return request<ApiResponse<{ redirectUri: RedirectUriDto }>>(
+    `/api/v1/applications/${applicationId}/redirect-uris`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export async function deleteRedirectUri(
+  applicationId: string,
+  redirectUriId: string,
+): Promise<ApiResponse<{ message: string }>> {
+  return request<ApiResponse<{ message: string }>>(
+    `/api/v1/applications/${applicationId}/redirect-uris/${redirectUriId}`,
+    {
+      method: 'DELETE',
+    },
+  );
+}
+
+export async function getAllowedOrigins(
+  applicationId: string,
+): Promise<ApiResponse<{ allowedOrigins: AllowedOriginDto[] }>> {
+  return request<ApiResponse<{ allowedOrigins: AllowedOriginDto[] }>>(
+    `/api/v1/applications/${applicationId}/allowed-origins`,
+    {
+      method: 'GET',
+    },
+  );
+}
+
+export async function addAllowedOrigin(
+  applicationId: string,
+  payload: AddAllowedOriginRequest,
+): Promise<ApiResponse<{ allowedOrigin: AllowedOriginDto }>> {
+  return request<ApiResponse<{ allowedOrigin: AllowedOriginDto }>>(
+    `/api/v1/applications/${applicationId}/allowed-origins`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export async function deleteAllowedOrigin(
+  applicationId: string,
+  originId: string,
+): Promise<ApiResponse<{ message: string }>> {
+  return request<ApiResponse<{ message: string }>>(
+    `/api/v1/applications/${applicationId}/allowed-origins/${originId}`,
+    {
+      method: 'DELETE',
+    },
+  );
+}
+

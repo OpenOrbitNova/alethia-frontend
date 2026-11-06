@@ -26,6 +26,8 @@ import {
   ApplicationDto,
   AuthMethod,
 } from '../services/applicationService';
+import { RedirectUrisManager } from '../components/RedirectUrisManager';
+import { AllowedOriginsManager } from '../components/AllowedOriginsManager';
 import { ApiClientError } from '../../../services/apiClient';
 
 export const ApplicationDetailPage: React.FC = () => {
@@ -180,8 +182,8 @@ export const ApplicationDetailPage: React.FC = () => {
     { id: 'overview', label: 'Overview', icon: Layers, active: activeTab === 'overview', disabled: false },
     { id: 'credentials', label: 'Credentials', icon: Lock, active: activeTab === 'credentials', disabled: false },
     { id: 'authentication', label: 'Authentication', icon: Shield, active: activeTab === 'authentication', disabled: false },
-    { id: 'redirects', label: 'Redirect URIs', icon: Globe, active: false, disabled: true, badge: 'Soon' },
-    { id: 'origins', label: 'Allowed Origins', icon: Radio, active: false, disabled: true, badge: 'Soon' },
+    { id: 'redirects', label: 'Redirect URIs', icon: Globe, active: activeTab === 'redirects', disabled: false },
+    { id: 'origins', label: 'Allowed Origins', icon: Radio, active: activeTab === 'origins', disabled: false },
     { id: 'users', label: 'Users', icon: Users, active: false, disabled: true, badge: 'Soon' },
     { id: 'sessions', label: 'Sessions', icon: Clock, active: false, disabled: true, badge: 'Soon' },
     { id: 'settings', label: 'Settings', icon: Settings, active: activeTab === 'settings', disabled: false },
@@ -502,6 +504,16 @@ export const ApplicationDetailPage: React.FC = () => {
                 </div>
               )}
 
+              {/* Redirect URIs Tab (ALE-FE-009) */}
+              {activeTab === 'redirects' && (
+                <RedirectUrisManager applicationId={application.id} />
+              )}
+
+              {/* Allowed Origins Tab (ALE-FE-010) */}
+              {activeTab === 'origins' && (
+                <AllowedOriginsManager applicationId={application.id} />
+              )}
+
               {/* Settings Tab */}
               {activeTab === 'settings' && (
                 <div className="space-y-6">
@@ -628,3 +640,4 @@ export const ApplicationDetailPage: React.FC = () => {
     </div>
   );
 };
+
