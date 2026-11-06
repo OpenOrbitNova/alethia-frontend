@@ -197,9 +197,20 @@ export const HostedAuthorizationPage: React.FC = () => {
           });
         }
 
-        setSuccessRedirectUri(response.data.redirectUri);
+        const finalUrl = new URL(response.data.redirectUri, window.location.origin);
+        if (!finalUrl.searchParams.has('session_id') && response.data.session?.sessionId) {
+          finalUrl.searchParams.set('session_id', response.data.session.sessionId);
+        }
+        if (!finalUrl.searchParams.has('user_id') && response.data.user?.id) {
+          finalUrl.searchParams.set('user_id', response.data.user.id);
+        }
+        if (!finalUrl.searchParams.has('email') && response.data.user?.email) {
+          finalUrl.searchParams.set('email', response.data.user.email);
+        }
+        const redirectTarget = finalUrl.toString();
+        setSuccessRedirectUri(redirectTarget);
         // Redirect browser to application callback
-        window.location.href = response.data.redirectUri;
+        window.location.href = redirectTarget;
       }
     } catch (err) {
       if (err instanceof ApiClientError) {
@@ -620,3 +631,4 @@ export const HostedAuthorizationPage: React.FC = () => {
     </div>
   );
 };
+
