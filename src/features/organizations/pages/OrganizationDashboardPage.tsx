@@ -71,8 +71,8 @@ export const OrganizationDashboardPage: React.FC = () => {
 
   const navItems = [
     { id: 'overview', label: 'Overview', icon: Layers, active: activeTab === 'overview', disabled: false },
-    { id: 'apps', label: 'Applications', icon: KeyRound, active: false, disabled: true, badge: 'Epic 5' },
-    { id: 'members', label: 'Members', icon: Users, active: false, disabled: true, badge: 'Epic 6' },
+    { id: 'apps', label: 'Applications', icon: KeyRound, active: false, disabled: true, badge: 'Epic 6' },
+    { id: 'members', label: 'Members', icon: Users, active: false, disabled: false, link: `/organizations/${idOrSlug}/members` },
     { id: 'auth', label: 'Authentication', icon: KeyRound, active: false, disabled: true, badge: 'Soon' },
     { id: 'security', label: 'Security', icon: ShieldAlert, active: false, disabled: true, badge: 'Soon' },
     { id: 'audit', label: 'Audit Logs', icon: History, active: false, disabled: true, badge: 'Soon' },
@@ -138,7 +138,9 @@ export const OrganizationDashboardPage: React.FC = () => {
                 <button
                   key={item.id}
                   onClick={() => {
-                    if (!item.disabled && (item.id === 'overview' || item.id === 'settings')) {
+                    if (item.link) {
+                      navigate(item.link);
+                    } else if (!item.disabled && (item.id === 'overview' || item.id === 'settings')) {
                       setActiveTab(item.id);
                     }
                   }}
@@ -303,3 +305,4 @@ export const OrganizationDashboardPage: React.FC = () => {
     </div>
   );
 };
+

@@ -5,6 +5,7 @@ import { DashboardPage } from '../features/dashboard/pages/DashboardPage';
 import { OrganizationListPage } from '../features/organizations/pages/OrganizationListPage';
 import { CreateOrganizationPage } from '../features/organizations/pages/CreateOrganizationPage';
 import { OrganizationDashboardPage } from '../features/organizations/pages/OrganizationDashboardPage';
+import { MembersPage } from '../features/organizations/pages/MembersPage';
 
 export const router = createBrowserRouter([
   {
@@ -34,5 +35,9 @@ export const router = createBrowserRouter([
   {
     path: '/organizations/:idOrSlug',
     element: <OrganizationDashboardPage />,
+  },
+  {
+    path: '/organizations/:idOrSlug/members',
+    element: <MembersPage />,
   },
 ]);

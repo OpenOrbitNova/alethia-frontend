@@ -231,3 +231,4 @@ export const OrganizationListPage: React.FC = () => {
     </div>
   );
 };
+

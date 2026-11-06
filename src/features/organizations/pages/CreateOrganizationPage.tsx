@@ -232,3 +232,4 @@ export const CreateOrganizationPage: React.FC = () => {
     </div>
   );
 };
+

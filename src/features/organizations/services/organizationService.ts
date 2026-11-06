@@ -79,3 +79,77 @@ export async function deleteOrganization(
     method: 'DELETE',
   });
 }
+
+export interface OrganizationMemberUser {
+  id: string;
+  email: string;
+  displayName: string;
+  username?: string;
+  avatarUrl?: string;
+  status: string;
+}
+
+export interface OrganizationMemberItem {
+  id: string;
+  organizationId: string;
+  user: OrganizationMemberUser;
+  role: OrganizationMemberRole;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AddMemberRequest {
+  email: string;
+  role: 'ADMIN' | 'DEVELOPER' | 'VIEWER';
+}
+
+export interface UpdateMemberRoleRequest {
+  role: 'ADMIN' | 'DEVELOPER' | 'VIEWER';
+}
+
+export async function getOrganizationMembers(
+  idOrSlug: string,
+): Promise<ApiResponse<{ members: OrganizationMemberItem[] }>> {
+  return request<ApiResponse<{ members: OrganizationMemberItem[] }>>(
+    `/api/v1/organizations/${idOrSlug}/members`,
+    { method: 'GET' },
+  );
+}
+
+export async function addOrganizationMember(
+  idOrSlug: string,
+  payload: AddMemberRequest,
+): Promise<ApiResponse<{ member: OrganizationMemberItem }>> {
+  return request<ApiResponse<{ member: OrganizationMemberItem }>>(
+    `/api/v1/organizations/${idOrSlug}/members`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export async function updateOrganizationMemberRole(
+  idOrSlug: string,
+  memberId: string,
+  payload: UpdateMemberRoleRequest,
+): Promise<ApiResponse<{ member: OrganizationMemberItem }>> {
+  return request<ApiResponse<{ member: OrganizationMemberItem }>>(
+    `/api/v1/organizations/${idOrSlug}/members/${memberId}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export async function removeOrganizationMember(
+  idOrSlug: string,
+  memberId: string,
+): Promise<ApiResponse<{ message: string }>> {
+  return request<ApiResponse<{ message: string }>>(
+    `/api/v1/organizations/${idOrSlug}/members/${memberId}`,
+    { method: 'DELETE' },
+  );
+}
+
