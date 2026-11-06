@@ -23,6 +23,10 @@ export interface ApplicationAuthMethodsState {
 export interface HostedTransactionDetails {
   transactionId: string;
   application: ApplicationMetadata;
+  organization?: {
+    id: string;
+    name: string;
+  };
   scopes: string[];
   authMethods: ApplicationAuthMethodsState;
   redirectUri: string;
@@ -35,6 +39,15 @@ export interface HostedTransactionDetails {
     | 'EXPIRED'
     | 'CANCELLED';
   expiresAt: string;
+  sso?: {
+    available: boolean;
+    user?: {
+      id: string;
+      email: string;
+      displayName?: string;
+    };
+    error?: string;
+  };
 }
 
 export interface AuthorizeParams {
@@ -82,6 +95,17 @@ export interface CancelTransactionResponse {
   transactionId: string;
   status: string;
   redirectUri: string;
+}
+
+export interface ContinueTransactionResponse {
+  code: string;
+  state?: string;
+  redirectUri: string;
+  user: {
+    id: string;
+    email: string;
+    displayName?: string;
+  };
 }
 
 /**
@@ -143,6 +167,20 @@ export async function cancelHostedTransaction(
 ): Promise<ApiResponse<CancelTransactionResponse>> {
   return request<ApiResponse<CancelTransactionResponse>>(
     `/api/v1/oauth/transactions/${encodeURIComponent(transactionId)}/cancel`,
+    {
+      method: 'POST',
+    },
+  );
+}
+
+/**
+ * Continues a hosted authorization transaction using an existing authenticated Alethia SSO session.
+ */
+export async function continueHostedTransaction(
+  transactionId: string,
+): Promise<ApiResponse<ContinueTransactionResponse>> {
+  return request<ApiResponse<ContinueTransactionResponse>>(
+    `/api/v1/oauth/transactions/${encodeURIComponent(transactionId)}/continue`,
     {
       method: 'POST',
     },

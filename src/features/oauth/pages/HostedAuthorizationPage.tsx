@@ -13,11 +13,14 @@ import {
   Globe,
   XCircle,
   Check,
+  ArrowRight,
+  ArrowLeft,
 } from 'lucide-react';
 import {
   getHostedTransactionDetails,
   initiateOAuthAuthorization,
   authenticateHostedTransaction,
+  continueHostedTransaction,
   cancelHostedTransaction,
   HostedTransactionDetails,
 } from '../services/oauthService';
@@ -59,6 +62,7 @@ export const HostedAuthorizationPage: React.FC = () => {
   const [isLocked, setIsLocked] = useState(false);
   const [lockoutMessage, setLockoutMessage] = useState<string | null>(null);
   const [successRedirectUri, setSuccessRedirectUri] = useState<string | null>(null);
+  const [showAlternativeAccount, setShowAlternativeAccount] = useState<boolean>(false);
 
   // Step 1: Initialize transaction or fetch existing transaction details
   useEffect(() => {
@@ -272,6 +276,31 @@ export const HostedAuthorizationPage: React.FC = () => {
     }
   };
 
+  const handleContinueSSO = async () => {
+    if (!transactionId || isAuthorizing) return;
+    setIsAuthorizing(true);
+    setErrorMessage(null);
+
+    try {
+      const response = await continueHostedTransaction(transactionId);
+      if (response.data?.redirectUri) {
+        setSuccessRedirectUri(response.data.redirectUri);
+        window.location.href = response.data.redirectUri;
+      }
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setErrorMessage(err.message);
+      } else {
+        setErrorMessage('Failed to complete SSO authorization. Please try signing in again.');
+      }
+    } finally {
+      setIsAuthorizing(false);
+    }
+  };
+
+  const ssoUser = transaction?.sso?.user;
+  const isSsoActive = Boolean(transaction?.sso?.available && ssoUser && !showAlternativeAccount);
+
   // Determine available auth methods
   const hasPassword = transaction?.authMethods?.password?.available ?? false;
   const hasGoogle = transaction?.authMethods?.google?.available ?? false;
@@ -310,12 +339,18 @@ export const HostedAuthorizationPage: React.FC = () => {
           <span>Secured by Alethia Identity</span>
         </div>
         <h1 className="text-2xl font-bold tracking-tight text-gray-900">
-          {transaction ? `Sign in to ${transaction.application.name}` : 'Application Authorization'}
+          {isSsoActive
+            ? 'Continue with Alethia'
+            : transaction
+              ? `Sign in to ${transaction.application.name}`
+              : 'Application Authorization'}
         </h1>
         <p className="text-sm text-gray-500 mt-1">
-          {transaction
-            ? `The application ${transaction.application.name} wants to verify your identity`
-            : 'Authorize client application to access your Alethia account'}
+          {isSsoActive && ssoUser
+            ? `Welcome back, ${ssoUser.displayName || ssoUser.email}`
+            : transaction
+              ? `The application ${transaction.application.name} wants to verify your identity`
+              : 'Authorize client application to access your Alethia account'}
         </p>
       </div>
 
@@ -463,7 +498,99 @@ export const HostedAuthorizationPage: React.FC = () => {
                 </div>
               )}
 
-              {/* No Auth Methods Enabled Error */}
+              {/* SSO Continuation Flow (ALE-FE-021) */}
+              {isSsoActive && ssoUser ? (
+                <div className="space-y-4">
+                  {/* Account Identity Card */}
+                  <div className="p-4 bg-emerald-50/60 border border-emerald-200/80 rounded-xl flex items-center space-x-3.5">
+                    <div className="w-11 h-11 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center text-base shadow-sm">
+                      {(ssoUser.displayName || ssoUser.email).charAt(0).toUpperCase()}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center space-x-1.5">
+                        <p className="text-sm font-semibold text-gray-900 truncate">
+                          {ssoUser.displayName || ssoUser.email}
+                        </p>
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-100 text-emerald-800">
+                          Signed in
+                        </span>
+                      </div>
+                      <p className="text-xs text-gray-500 truncate">{ssoUser.email}</p>
+                    </div>
+                  </div>
+
+                  {/* Primary Continue Button */}
+                  <button
+                    type="button"
+                    onClick={handleContinueSSO}
+                    disabled={isAuthorizing || isCancelling}
+                    className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm rounded-xl transition shadow-md shadow-emerald-200 flex items-center justify-center space-x-2 disabled:opacity-50"
+                  >
+                    {isAuthorizing ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Authorizing...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Continue as {ssoUser.displayName || ssoUser.email.split('@')[0]}</span>
+                        <ArrowRight className="w-4 h-4 ml-1" />
+                      </>
+                    )}
+                  </button>
+
+                  {/* Switch Account */}
+                  <div className="text-center pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowAlternativeAccount(true)}
+                      disabled={isAuthorizing || isCancelling}
+                      className="text-xs font-medium text-emerald-600 hover:text-emerald-700 hover:underline"
+                    >
+                      Use another account
+                    </button>
+                  </div>
+
+                  {/* Cancel Button */}
+                  <div className="pt-2 border-t border-gray-100">
+                    <button
+                      type="button"
+                      onClick={handleCancel}
+                      disabled={isCancelling || isAuthorizing}
+                      className="w-full py-2 px-4 bg-gray-50 hover:bg-gray-100 text-gray-600 font-medium text-xs rounded-xl border border-gray-200 transition"
+                    >
+                      {isCancelling ? 'Cancelling...' : `Cancel and return to ${transaction.application.name}`}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                /* Alternative / Default Authentication Flow */
+                <div className="space-y-6">
+                  {/* Back to SSO button if SSO is available */}
+                  {transaction.sso?.available && ssoUser && showAlternativeAccount && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAlternativeAccount(false)}
+                      className="inline-flex items-center text-xs text-emerald-600 hover:text-emerald-700 font-medium hover:underline mb-1"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5 mr-1" />
+                      <span>Back to continue as {ssoUser.displayName || ssoUser.email}</span>
+                    </button>
+                  )}
+
+                  {/* Tenant Restriction Alert */}
+                  {transaction.sso?.error && (
+                    <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 flex items-start space-x-2">
+                      <AlertTriangle className="w-4 h-4 flex-shrink-0 text-amber-600 mt-0.5" />
+                      <div>
+                        <p className="font-semibold text-amber-900">Access Restricted</p>
+                        <p className="mt-0.5">{transaction.sso.error}</p>
+                        <p className="mt-1 text-gray-600">Please sign in with an account that has access to this organization.</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* No Auth Methods Enabled Error */}
               {!hasAnyMethod && (
                 <div className="p-4 bg-gray-50 border border-gray-200 rounded-xl text-center space-y-2">
                   <AlertCircle className="w-6 h-6 text-gray-400 mx-auto" />
@@ -619,6 +746,8 @@ export const HostedAuthorizationPage: React.FC = () => {
                   {isCancelling ? 'Cancelling...' : `Cancel and return to ${transaction.application.name}`}
                 </button>
               </div>
+                </div>
+              )}
             </div>
           )}
         </div>
