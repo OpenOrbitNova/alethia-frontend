@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   History,
-  ArrowLeft,
   CheckCircle2,
   XCircle,
   AlertTriangle,
@@ -102,37 +101,31 @@ export const LoginHistoryPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 py-10 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-5xl mx-auto space-y-6">
-        {/* Navigation & Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-slate-200">
-          <div>
-            <Link
-              to="/settings/security"
-              className="inline-flex items-center text-sm font-medium text-slate-500 hover:text-slate-800 transition mb-2"
-            >
-              <ArrowLeft className="w-4 h-4 mr-1.5" />
-              Back to Security
-            </Link>
-            <h1 className="text-3xl font-bold tracking-tight text-slate-900 flex items-center gap-3">
-              <History className="w-8 h-8 text-indigo-600" />
-              Login History
-            </h1>
-            <p className="text-slate-600 text-sm mt-1">
-              Review previous authentication events, applications accessed, and security activity.
-            </p>
-          </div>
+    <div className="py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6">
+      {/* Header (Alexandria / Applications style) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl lg:text-2xl font-bold text-gray-900 tracking-tight flex items-center space-x-2.5">
+            <span>Login History</span>
+          </h1>
+          <p className="text-xs text-gray-500 mt-1 max-w-2xl leading-relaxed">
+            Review previous authentication events, applications accessed, and security activity.
+          </p>
+        </div>
 
+        <div className="flex items-center space-x-3 w-full sm:w-auto">
           <button
+            type="button"
             onClick={() => loadHistory(pagination.page)}
             disabled={loading}
-            className="inline-flex items-center px-3.5 py-2 text-sm font-medium rounded-lg text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 shadow-sm transition disabled:opacity-50"
+            className="px-4 py-2 bg-white hover:bg-gray-50 border border-gray-200 text-gray-700 text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition shrink-0 shadow-sm disabled:opacity-50"
             aria-label="Refresh login history"
           >
-            <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin text-indigo-600' : ''}`} />
-            Refresh
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-emerald-600' : 'text-gray-500'}`} />
+            <span>Refresh</span>
           </button>
         </div>
+      </div>
 
         {/* Error Banner */}
         {error && (
@@ -273,6 +266,5 @@ export const LoginHistoryPage: React.FC = () => {
           )}
         </div>
       </div>
-    </div>
   );
 };

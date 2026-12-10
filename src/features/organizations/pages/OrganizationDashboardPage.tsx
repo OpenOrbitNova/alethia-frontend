@@ -4,7 +4,6 @@ import {
   Building2,
   ArrowLeft,
   Users,
-  KeyRound,
   ShieldAlert,
   Settings,
   History,
@@ -80,7 +79,6 @@ export const OrganizationDashboardPage: React.FC = () => {
     badge?: string;
   }> = [
     { id: 'overview', label: 'Overview', icon: Layers, active: activeTab === 'overview', disabled: false },
-    { id: 'apps', label: 'Applications', icon: KeyRound, active: false, disabled: false, link: `/organizations/${idOrSlug}/applications` },
     { id: 'members', label: 'Members', icon: Users, active: false, disabled: false, link: `/organizations/${idOrSlug}/members` },
     { id: 'audit', label: 'Audit Logs', icon: History, active: activeTab === 'audit', disabled: false },
     { id: 'security', label: 'Security Center', icon: ShieldAlert, active: false, disabled: false, link: '/settings/security' },
@@ -88,67 +86,43 @@ export const OrganizationDashboardPage: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
-      {/* Top Organization Header */}
-      <header className="bg-white border-b border-gray-200 sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center space-x-4">
-            <Link
-              to="/organizations"
-              className="p-2 rounded-xl text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition-colors"
-              title="Back to Organizations"
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </Link>
+    <div className="py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6">
+      {/* Workspace Identity Banner Card */}
+      <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center space-x-3.5">
+          <Link
+            to="/organizations"
+            className="p-2 rounded-xl text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition-colors"
+            title="Back to Organizations"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </Link>
 
-            <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 bg-green-600 rounded-xl flex items-center justify-center text-white shadow-md shadow-green-100">
-                <Building2 className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="flex items-center space-x-2">
-                  <h1 className="font-bold text-gray-900 text-base leading-none">
-                    {org?.name || 'Organization Workspace'}
-                  </h1>
-                  {role === 'OWNER' && (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">
-                      <Crown className="w-2.5 h-2.5 mr-0.5 text-emerald-600" />
-                      Owner
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs font-mono text-gray-400 mt-0.5">
-                  /{org?.slug || idOrSlug}
-                </p>
-              </div>
-            </div>
+          <div className="w-11 h-11 bg-emerald-50 text-emerald-700 rounded-xl flex items-center justify-center border border-emerald-100">
+            <Building2 className="w-5 h-5" />
           </div>
 
-          <div className="flex items-center space-x-2">
-            <Link
-              to="/dashboard"
-              className="text-xs font-medium text-gray-600 hover:text-gray-900 bg-gray-50 hover:bg-gray-100 border border-gray-200 px-3 py-1.5 rounded-xl transition-colors"
-            >
-              My Account
-            </Link>
-            <Link
-              to="/settings/security"
-              className="text-xs font-medium text-gray-600 hover:text-gray-900 bg-gray-50 hover:bg-gray-100 border border-gray-200 px-3 py-1.5 rounded-xl transition-colors"
-            >
-              Security
-            </Link>
-            <Link
-              to="/organizations"
-              className="text-xs font-medium text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-1.5 rounded-xl transition-colors font-semibold"
-            >
-              Workspaces
-            </Link>
+          <div>
+            <div className="flex items-center space-x-2">
+              <h1 className="font-bold text-gray-900 text-lg leading-tight">
+                {org?.name || 'Organization Workspace'}
+              </h1>
+              {role === 'OWNER' && (
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">
+                  <Crown className="w-2.5 h-2.5 mr-0.5 text-emerald-600" />
+                  Owner
+                </span>
+              )}
+            </div>
+            <p className="text-xs font-mono text-gray-400 mt-0.5">
+              /{org?.slug || idOrSlug}
+            </p>
           </div>
         </div>
-      </header>
+      </div>
 
       {/* Main Layout */}
-      <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col md:flex-row gap-8">
+      <div className="flex flex-col md:flex-row gap-8">
         {/* Sidebar Navigation */}
         <aside className="w-full md:w-60 flex-shrink-0 space-y-1">
           <nav className="space-y-1">

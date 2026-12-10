@@ -88,9 +88,9 @@ describe('Epic 27: Application Integration Guide UI (ALE-FE-028)', () => {
     });
 
     expect(screen.getByText('Generate PKCE')).toBeInTheDocument();
-    expect(screen.getByText('Redirect to Login')).toBeInTheDocument();
+    expect(screen.getByText('Login & Consent')).toBeInTheDocument();
     expect(screen.getByText('Exchange Code')).toBeInTheDocument();
-    expect(screen.getByText('Call APIs')).toBeInTheDocument();
+    expect(screen.getByText('Verify Locally')).toBeInTheDocument();
   });
 
   it('switches between React, Node.js, and cURL tabs and copies code snippet', async () => {

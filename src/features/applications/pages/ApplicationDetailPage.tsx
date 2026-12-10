@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
-  KeyRound,
   ArrowLeft,
   Copy,
   Check,
@@ -13,11 +12,9 @@ import {
   Globe,
   Radio,
   Users,
-  Clock,
   Settings,
-  Trash2,
   CheckCircle2,
-  Code,
+  Palette,
 } from 'lucide-react';
 import {
   getApplication,
@@ -31,9 +28,8 @@ import { AllowedOriginsManager } from '../components/AllowedOriginsManager';
 import { AuthenticationMethodsManager } from '../components/AuthenticationMethodsManager';
 import { ApplicationUsersManager } from '../components/ApplicationUsersManager';
 import { ApplicationCredentialsManager } from '../components/ApplicationCredentialsManager';
-import { ApplicationIntegrationGuide } from '../components/ApplicationIntegrationGuide';
 import { ApplicationAccessPolicyManager } from '../components/ApplicationAccessPolicyManager';
-import { ApplicationSessionsManager } from '../components/ApplicationSessionsManager';
+import { ApplicationBrandingManager } from '../components/ApplicationBrandingManager';
 import { ApiClientError } from '../../../services/apiClient';
 
 export const ApplicationDetailPage: React.FC = () => {
@@ -50,13 +46,13 @@ export const ApplicationDetailPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<
     | 'overview'
     | 'credentials'
+    | 'branding'
     | 'integration'
     | 'policy'
     | 'authentication'
     | 'redirects'
     | 'origins'
     | 'users'
-    | 'sessions'
     | 'settings'
   >('overview');
 
@@ -196,90 +192,55 @@ export const ApplicationDetailPage: React.FC = () => {
   }> = [
     { id: 'overview', label: 'Overview', icon: Layers, active: activeTab === 'overview', disabled: false },
     { id: 'credentials', label: 'Credentials', icon: Lock, active: activeTab === 'credentials', disabled: false },
-    { id: 'integration', label: 'Integration Guide', icon: Code, active: activeTab === 'integration', disabled: false },
+    { id: 'branding', label: 'Branding & UI', icon: Palette, active: activeTab === 'branding', disabled: false },
     { id: 'policy', label: 'Access Policy', icon: Shield, active: activeTab === 'policy', disabled: false },
     { id: 'authentication', label: 'Authentication', icon: Shield, active: activeTab === 'authentication', disabled: false },
     { id: 'redirects', label: 'Redirect URIs', icon: Globe, active: activeTab === 'redirects', disabled: false },
     { id: 'origins', label: 'Allowed Origins', icon: Radio, active: activeTab === 'origins', disabled: false },
     { id: 'users', label: 'Users', icon: Users, active: activeTab === 'users', disabled: false },
-    { id: 'sessions', label: 'Sessions', icon: Clock, active: activeTab === 'sessions', disabled: false },
     { id: 'settings', label: 'Settings', icon: Settings, active: activeTab === 'settings', disabled: false },
   ];
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col justify-start">
-      {/* Header */}
-      <header className="bg-white border-b border-gray-200 sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <Link
-              to={`/organizations/${idOrSlug}/applications`}
-              className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition-colors"
-              title="Back to Applications"
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </Link>
-            <div className="flex items-center space-x-3">
-              <div className="w-9 h-9 rounded-xl bg-green-500/10 flex items-center justify-center text-green-600">
-                <KeyRound className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="flex items-center space-x-2">
-                  <h1 className="text-lg font-bold text-gray-900 leading-tight">
-                    {application?.name || 'Application Details'}
-                  </h1>
-                  {application && (
-                    <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${
-                        application.status === 'ACTIVE'
-                          ? 'bg-green-100 text-green-800'
-                          : 'bg-gray-100 text-gray-700'
-                      }`}
-                    >
-                      {application.status}
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs font-mono text-gray-400">/{application?.slug}</p>
-              </div>
-            </div>
-          </div>
-
+    <div className="py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6">
+      {/* Header (Alexandria / Applications style) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
           <div className="flex items-center space-x-2">
             <Link
-              to="/dashboard"
-              className="text-xs font-medium text-gray-600 hover:text-gray-900 bg-gray-50 hover:bg-gray-100 border border-gray-200 px-3 py-1.5 rounded-xl transition-colors"
+              to="/applications"
+              className="p-1 rounded-lg text-gray-400 hover:text-gray-900 hover:bg-gray-100 transition-colors mr-1"
+              title="Back to Applications"
             >
-              My Account
+              <ArrowLeft className="w-4 h-4" />
             </Link>
-            <Link
-              to="/settings/security"
-              className="text-xs font-medium text-gray-600 hover:text-gray-900 bg-gray-50 hover:bg-gray-100 border border-gray-200 px-3 py-1.5 rounded-xl transition-colors"
-            >
-              Security
-            </Link>
-            <Link
-              to={`/organizations/${idOrSlug}`}
-              className="text-xs font-medium text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-1.5 rounded-xl transition-colors font-semibold"
-            >
-              Workspace
-            </Link>
-            {application?.status !== 'DEACTIVATED' && (
-              <button
-                type="button"
-                onClick={() => setShowDeleteModal(true)}
-                className="text-xs font-medium text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 px-3 py-1.5 rounded-xl transition-colors flex items-center space-x-1"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Deactivate</span>
-              </button>
-            )}
+            <div className="flex items-center space-x-2.5">
+              <h1 className="text-xl lg:text-2xl font-bold text-gray-900 tracking-tight">
+                {application?.name || 'Application Details'}
+              </h1>
+              {application && (
+                <span
+                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                    application.status === 'ACTIVE'
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : 'bg-gray-100 text-gray-700'
+                  }`}
+                >
+                  {application.status}
+                </span>
+              )}
+            </div>
           </div>
+          <p className="text-xs text-gray-400 font-mono mt-0.5">/{application?.slug}</p>
+          <p className="text-xs text-gray-500 mt-1 max-w-2xl leading-relaxed">
+            {application?.description ||
+              `Client application configuration, OAuth2/OIDC secrets, and access controls for /${application?.slug || ''}.`}
+          </p>
         </div>
-      </header>
+      </div>
 
       {/* Main Container */}
-      <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col md:flex-row gap-8 flex-1">
+      <div className="flex flex-col md:flex-row gap-8">
         {/* Navigation Sidebar */}
         <aside className="w-full md:w-56 flex-shrink-0">
           <nav className="space-y-1">
@@ -446,14 +407,21 @@ export const ApplicationDetailPage: React.FC = () => {
                 />
               )}
 
-              {/* Integration Guide Tab */}
-              {activeTab === 'integration' && (
-                <ApplicationIntegrationGuide applicationId={application.id} />
+              {/* Branding & UI Customization Tab */}
+              {activeTab === 'branding' && (
+                <ApplicationBrandingManager
+                  application={application}
+                  onUpdate={fetchApp}
+                />
               )}
 
               {/* Access Policy Tab (ALE-FE-031) */}
               {activeTab === 'policy' && (
-                <ApplicationAccessPolicyManager applicationId={application.id} />
+                <ApplicationAccessPolicyManager
+                  applicationId={application.id}
+                  clientId={application.clientId}
+                  appName={application.name}
+                />
               )}
 
               {/* Authentication Tab (ALE-FE-011) */}
@@ -486,11 +454,6 @@ export const ApplicationDetailPage: React.FC = () => {
               {/* Users Tab (ALE-FE-025) */}
               {activeTab === 'users' && (
                 <ApplicationUsersManager applicationId={application.id} />
-              )}
-
-              {/* Sessions Tab (ALE-FE-023) */}
-              {activeTab === 'sessions' && (
-                <ApplicationSessionsManager applicationId={application.id} />
               )}
 
               {/* Settings Tab */}

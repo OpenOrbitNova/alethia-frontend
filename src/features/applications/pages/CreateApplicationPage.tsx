@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   ArrowLeft,
-  KeyRound,
   ShieldAlert,
   Copy,
   Check,
@@ -124,30 +123,30 @@ export const CreateApplicationPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col justify-start">
-      {/* Header */}
-      <header className="bg-white border-b border-gray-200">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center space-x-3">
+    <div className="py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6">
+      {/* Header (Alexandria / Applications style) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center space-x-2">
             <Link
               to={`/organizations/${idOrSlug}/applications`}
-              className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition-colors"
+              className="p-1 rounded-lg text-gray-400 hover:text-gray-900 hover:bg-gray-100 transition-colors mr-1"
               title="Back to Applications"
             >
-              <ArrowLeft className="w-5 h-5" />
+              <ArrowLeft className="w-4 h-4" />
             </Link>
-            <div className="flex items-center space-x-2">
-              <div className="w-8 h-8 rounded-lg bg-green-500/10 flex items-center justify-center text-green-600">
-                <KeyRound className="w-5 h-5" />
-              </div>
-              <h1 className="text-lg font-semibold text-gray-900">Create Application</h1>
-            </div>
+            <h1 className="text-xl lg:text-2xl font-bold text-gray-900 tracking-tight flex items-center space-x-2.5">
+              <span>Create Application</span>
+            </h1>
           </div>
+          <p className="text-xs text-gray-500 mt-1 max-w-2xl leading-relaxed">
+            Register a new client application with isolated credentials, redirect URIs, and authentication methods.
+          </p>
         </div>
-      </header>
+      </div>
 
       {/* Main Content */}
-      <main className="max-w-2xl w-full mx-auto px-4 sm:px-6 py-8">
+      <div className="max-w-2xl">
         <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 sm:p-8">
           <div className="mb-6">
             <h2 className="text-xl font-bold text-gray-900">Application Details</h2>
@@ -276,7 +275,7 @@ export const CreateApplicationPage: React.FC = () => {
             </div>
           </form>
         </div>
-      </main>
+      </div>
 
       {/* One-Time Credential Modal */}
       {credentials && (

@@ -1,4 +1,5 @@
 import { request, ApiResponse } from '../../../services/apiClient';
+import { ApplicationBranding } from '../types/branding';
 
 export interface HostedLoginConfig {
   session: {
@@ -12,6 +13,7 @@ export interface HostedLoginConfig {
     slug: string;
     description?: string;
     clientId: string;
+    branding?: ApplicationBranding;
   };
   organization: {
     name: string;
@@ -40,6 +42,11 @@ export interface HostedLoginAuthorizeInput {
   email?: string;
   password?: string;
   invitationToken?: string;
+  mode?: 'login' | 'signup';
+  isSignUp?: boolean;
+  name?: string;
+  firstName?: string;
+  lastName?: string;
 }
 
 export async function getHostedLoginConfig(

@@ -9,8 +9,8 @@ import {
   AlertTriangle,
   ArrowRight,
   Github,
-  Globe,
 } from 'lucide-react';
+import { GoogleIcon } from '../../../components/icons/GoogleIcon';
 import { loginUser, UserDto, SessionDto, logoutUser, initiateOAuthLogin } from '../services/authService';
 import {
   getAuthenticationMethods,
@@ -297,7 +297,7 @@ export const LoginPage: React.FC = () => {
                       {isSubmittingSocial === 'google' ? (
                         <Loader2 className="w-4 h-4 animate-spin text-gray-600" />
                       ) : (
-                        <Globe className="w-4 h-4 text-blue-600" />
+                        <GoogleIcon className="w-4 h-4" />
                       )}
                       <span>Continue with Google</span>
                     </button>

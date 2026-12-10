@@ -258,7 +258,8 @@ describe('Epic 4: Frontend Organization Management (ALE-FE-003, ALE-FE-004, ALE-
         expect(screen.getByText('672b1234567890abcdef9999')).toBeInTheDocument();
         expect(screen.getByText('Core production tenant')).toBeInTheDocument();
         expect(screen.getByText('Overview')).toBeInTheDocument();
-        expect(screen.getByText('Applications')).toBeInTheDocument();
+        expect(screen.getByText('Members')).toBeInTheDocument();
+        expect(screen.queryByText('Applications')).not.toBeInTheDocument();
       });
     });
 

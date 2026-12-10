@@ -117,12 +117,6 @@ describe('Epic 21: Security Dashboard UI (ALE-FE-022)', () => {
       ).toBeInTheDocument();
       expect(screen.getByText('Enabled')).toBeInTheDocument();
 
-      // Connected accounts count
-      expect(screen.getByText('1 Connected')).toBeInTheDocument();
-      expect(
-        screen.getByText(/1 external identity provider linked/i),
-      ).toBeInTheDocument();
-
       // Recent login activity
       expect(screen.getByText('SUCCESS')).toBeInTheDocument();
       expect(screen.getByText(/Chrome 120.0 · macOS/i)).toBeInTheDocument();
@@ -132,10 +126,6 @@ describe('Epic 21: Security Dashboard UI (ALE-FE-022)', () => {
     expect(screen.getByRole('link', { name: /Manage Sessions/i })).toHaveAttribute(
       'href',
       '/settings/security/sessions',
-    );
-    expect(screen.getByRole('link', { name: /Manage Accounts/i })).toHaveAttribute(
-      'href',
-      '/settings/security/connected-accounts',
     );
     expect(screen.getByRole('link', { name: /View History/i })).toHaveAttribute(
       'href',

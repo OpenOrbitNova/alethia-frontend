@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   Laptop,
   Smartphone,
@@ -10,7 +10,6 @@ import {
   LogOut,
   RefreshCw,
   CheckCircle2,
-  ArrowLeft,
   AppWindow,
   Clock,
   MapPin,
@@ -145,64 +144,42 @@ export const ActiveSessionsPage: React.FC = () => {
   const otherSessions = sessions.filter((s) => !s.current);
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
-      {/* Top Navigation */}
-      <header className="bg-white border-b border-gray-200 sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <Link to="/dashboard" className="w-10 h-10 bg-green-600 rounded-xl flex items-center justify-center text-white shadow-md shadow-green-100 hover:bg-green-700 transition-colors">
-              <ShieldCheck className="w-6 h-6" />
-            </Link>
-            <div>
-              <span className="font-bold text-gray-900 text-lg">Alethia</span>
-              <span className="ml-2 text-xs font-semibold px-2 py-0.5 bg-green-50 text-green-700 rounded-full border border-green-200">
-                Security
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center space-x-4">
-            <Link
-              to="/dashboard"
-              className="inline-flex items-center text-sm font-medium text-gray-600 hover:text-gray-900"
-            >
-              <ArrowLeft className="w-4 h-4 mr-1.5" />
-              Back to Dashboard
-            </Link>
-          </div>
+    <div className="py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6">
+      {/* Header (Alexandria / Applications style) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl lg:text-2xl font-bold text-gray-900 tracking-tight flex items-center space-x-2.5">
+            <span>Active Sessions</span>
+          </h1>
+          <p className="text-xs text-gray-500 mt-1 max-w-2xl leading-relaxed">
+            Manage your active logins across browsers and devices. Terminate unrecognized sessions to protect your account.
+          </p>
         </div>
-      </header>
 
-      {/* Main Container */}
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-        {/* Page Title & Actions */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">Active Sessions</h1>
-            <p className="text-sm text-gray-500 mt-1">
-              Manage your active logins across browsers and devices. Terminate unrecognized sessions to protect your account.
-            </p>
-          </div>
-
-          <div className="flex items-center space-x-3">
-            <button
-              onClick={loadSessions}
-              disabled={loading}
-              className="p-2 border border-gray-300 rounded-xl text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors"
-              title="Refresh sessions list"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            </button>
-            <button
-              onClick={() => setShowRevokeAllModal(true)}
-              disabled={loading || sessions.length === 0}
-              className="inline-flex items-center px-4 py-2 border border-red-300 text-sm font-medium rounded-xl text-red-700 bg-white hover:bg-red-50 transition-colors shadow-sm disabled:opacity-50"
-            >
-              <LogOut className="w-4 h-4 mr-2 text-red-600" />
-              Log out of all devices
-            </button>
-          </div>
+        <div className="flex items-center space-x-3 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={loadSessions}
+            disabled={loading}
+            className="p-2 border border-gray-200 rounded-xl bg-white text-gray-600 hover:text-gray-900 hover:bg-gray-50 transition-colors shadow-sm"
+            title="Refresh sessions list"
+            aria-label="Refresh sessions list"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-emerald-600' : 'text-gray-500'}`} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowRevokeAllModal(true)}
+            disabled={loading || sessions.length === 0}
+            className="px-4 py-2 border border-red-200 text-xs font-semibold rounded-xl text-red-700 bg-white hover:bg-red-50 transition-colors shadow-sm disabled:opacity-50 inline-flex items-center space-x-1.5"
+          >
+            <LogOut className="w-3.5 h-3.5 text-red-600 mr-1" />
+            <span>Log out of all devices</span>
+          </button>
         </div>
+      </div>
+
+      <div className="space-y-6">
 
         {/* Notifications */}
         {error && (
@@ -373,7 +350,7 @@ export const ActiveSessionsPage: React.FC = () => {
             )}
           </div>
         )}
-      </main>
+      </div>
 
       {/* Revoke Single Session Confirmation Modal */}
       {sessionToRevoke && (

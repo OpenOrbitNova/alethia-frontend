@@ -88,38 +88,26 @@ describe('Epic 28 Frontend: Hosted Login Flow (ALE-FE-029, ALE-FE-030, ALE-FE-03
     });
   });
 
-  describe('ALE-FE-030: Application Hosted Login UI & Seamless SSO', () => {
-    it('seamlessly authorizes and redirects if active Alethia SSO session is detected', async () => {
+  describe('ALE-FE-030: Application Hosted Login UI & SSO Isolation', () => {
+    it('requires explicit login and does not auto-redirect seamlessly without user action', async () => {
       vi.spyOn(hostedLoginService, 'getHostedLoginConfig').mockResolvedValue({
         status: 'success',
         data: mockConfig,
-      });
-
-      // SSO auto-authorization succeeds immediately
-      vi.spyOn(hostedLoginService, 'authorizeHostedLogin').mockResolvedValue({
-        status: 'success',
-        data: {
-          code: 'auth_code_sso_xyz',
-          state: 'oauth_state_123',
-          redirect_uri: 'https://app.example.com/callback',
-          redirect_url: 'https://app.example.com/callback?code=auth_code_sso_xyz&state=oauth_state_123',
-        },
       });
 
       renderHostedLoginPage('?token=hl_valid_token');
 
-      expect(await screen.findByText('Authentication Successful')).toBeInTheDocument();
-      expect(screen.getByText(/Redirecting you back to/)).toBeInTheDocument();
+      // The user must be presented with the login form, NOT seamlessly auto-logged in
+      expect(await screen.findByText('Acme Developer Portal')).toBeInTheDocument();
+      expect(screen.getByPlaceholderText('user@example.com')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Sign In & Continue/i })).toBeInTheDocument();
     });
 
-    it('renders login options (Password, Google, GitHub) when user has no active SSO session', async () => {
+    it('renders login options (Password, Google, GitHub) for the configured application', async () => {
       vi.spyOn(hostedLoginService, 'getHostedLoginConfig').mockResolvedValue({
         status: 'success',
         data: mockConfig,
       });
-      vi.spyOn(hostedLoginService, 'authorizeHostedLogin').mockRejectedValue(
-        new ApiClientError('Session required', 'UNAUTHORIZED', 401),
-      );
 
       renderHostedLoginPage('?token=hl_valid_token');
 
@@ -137,7 +125,6 @@ describe('Epic 28 Frontend: Hosted Login Flow (ALE-FE-029, ALE-FE-030, ALE-FE-03
         data: mockConfig,
       });
       const authSpy = vi.spyOn(hostedLoginService, 'authorizeHostedLogin')
-        .mockRejectedValueOnce(new ApiClientError('Unauthorized', 'UNAUTHORIZED', 401))
         .mockResolvedValueOnce({
           status: 'success',
           data: {
@@ -183,7 +170,6 @@ describe('Epic 28 Frontend: Hosted Login Flow (ALE-FE-029, ALE-FE-030, ALE-FE-03
         },
       });
 
-      // SSO auto-check returns invite-only 403
       vi.spyOn(hostedLoginService, 'authorizeHostedLogin').mockRejectedValue(
         new ApiClientError(
           'Application is invite-only and requires an active invitation',
@@ -193,6 +179,11 @@ describe('Epic 28 Frontend: Hosted Login Flow (ALE-FE-029, ALE-FE-030, ALE-FE-03
       );
 
       renderHostedLoginPage('?token=hl_valid_token');
+
+      await screen.findByText('Acme Developer Portal');
+      fireEvent.change(screen.getByPlaceholderText('user@example.com'), { target: { value: 'guest@example.com' } });
+      fireEvent.change(screen.getByPlaceholderText('••••••••••••'), { target: { value: 'Password123!' } });
+      fireEvent.click(screen.getByRole('button', { name: /Sign In & Continue/i }));
 
       expect(await screen.findByText('Invitation Required')).toBeInTheDocument();
       expect(
@@ -220,6 +211,11 @@ describe('Epic 28 Frontend: Hosted Login Flow (ALE-FE-029, ALE-FE-030, ALE-FE-03
 
       renderHostedLoginPage('?token=hl_valid_token');
 
+      await screen.findByText('Acme Developer Portal');
+      fireEvent.change(screen.getByPlaceholderText('user@example.com'), { target: { value: 'outsider@gmail.com' } });
+      fireEvent.change(screen.getByPlaceholderText('••••••••••••'), { target: { value: 'Password123!' } });
+      fireEvent.click(screen.getByRole('button', { name: /Sign In & Continue/i }));
+
       expect(await screen.findByText('Unauthorized Email Domain')).toBeInTheDocument();
       expect(
         screen.getByText(/Your email domain is not authorized to access this application/i),
@@ -242,10 +238,146 @@ describe('Epic 28 Frontend: Hosted Login Flow (ALE-FE-029, ALE-FE-030, ALE-FE-03
 
       renderHostedLoginPage('?token=hl_valid_token');
 
+      await screen.findByText('Acme Developer Portal');
+      fireEvent.change(screen.getByPlaceholderText('user@example.com'), { target: { value: 'suspended@example.com' } });
+      fireEvent.change(screen.getByPlaceholderText('••••••••••••'), { target: { value: 'Password123!' } });
+      fireEvent.click(screen.getByRole('button', { name: /Sign In & Continue/i }));
+
       expect(await screen.findByText('Access Suspended')).toBeInTheDocument();
       expect(
         screen.getByText(/Your access to this application has been suspended or revoked/i),
       ).toBeInTheDocument();
+    });
+  });
+
+  describe('Custom Templates, Themes & Application Logo', () => {
+    it('renders application custom logo image when logoUrl is configured', async () => {
+      const configWithLogo: hostedLoginService.HostedLoginConfig = {
+        ...mockConfig,
+        application: {
+          ...mockConfig.application,
+          branding: {
+            layout: 'CARD_CENTERED',
+            theme: 'DARK',
+            logoUrl: 'https://cdn.example.com/acme-logo.svg',
+          },
+        },
+      };
+
+      vi.spyOn(hostedLoginService, 'getHostedLoginConfig').mockResolvedValue({
+        status: 'success',
+        data: configWithLogo,
+      });
+
+      renderHostedLoginPage('?token=hl_valid_token');
+
+      const logoImg = await screen.findByAltText('Acme Developer Portal');
+      expect(logoImg).toBeInTheDocument();
+      expect(logoImg).toHaveAttribute('src', 'https://cdn.example.com/acme-logo.svg');
+    });
+
+    it('toggles between Sign In and Sign Up modes and submits registration', async () => {
+      vi.spyOn(hostedLoginService, 'getHostedLoginConfig').mockResolvedValue({
+        status: 'success',
+        data: mockConfig,
+      });
+
+      const authorizeSpy = vi.spyOn(hostedLoginService, 'authorizeHostedLogin').mockResolvedValue({
+        status: 'success',
+        data: {
+          code: 'auth_code_signup_123',
+          state: 'oauth_state_123',
+          redirect_uri: 'https://app.example.com/callback',
+          redirect_url: 'https://app.example.com/callback?code=auth_code_signup_123',
+        },
+      });
+
+      renderHostedLoginPage('?token=hl_valid_token');
+
+      await screen.findByText('Acme Developer Portal');
+      expect(screen.getByRole('button', { name: /Sign In & Continue/i })).toBeInTheDocument();
+
+      // Click "Sign up" toggle link
+      const signUpToggle = screen.getByRole('button', { name: /^Sign up$/i });
+      fireEvent.click(signUpToggle);
+
+      // Sign up 5 fields should now be present
+      expect(screen.getByPlaceholderText('Jane')).toBeInTheDocument();
+      expect(screen.getByPlaceholderText('Doe')).toBeInTheDocument();
+      expect(screen.getByPlaceholderText('user@example.com')).toBeInTheDocument();
+      expect(screen.getAllByPlaceholderText('••••••••••••').length).toBe(2);
+      expect(screen.getByRole('button', { name: /Create Account & Continue/i })).toBeInTheDocument();
+
+      // Fill in signup details
+      fireEvent.change(screen.getByPlaceholderText('Jane'), { target: { value: 'Alice' } });
+      fireEvent.change(screen.getByPlaceholderText('Doe'), { target: { value: 'Smith' } });
+      fireEvent.change(screen.getByPlaceholderText('user@example.com'), { target: { value: 'alice@example.com' } });
+      const passwordInputs = screen.getAllByPlaceholderText('••••••••••••');
+      fireEvent.change(passwordInputs[0], { target: { value: 'SecurePass123!' } });
+      fireEvent.change(passwordInputs[1], { target: { value: 'SecurePass123!' } });
+
+      fireEvent.click(screen.getByRole('button', { name: /Create Account & Continue/i }));
+
+      await waitFor(() => {
+        expect(authorizeSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            token: 'hl_valid_token',
+            email: 'alice@example.com',
+            password: 'SecurePass123!',
+            mode: 'signup',
+            isSignUp: true,
+            name: 'Alice Smith',
+          })
+        );
+      });
+    });
+
+    it('renders Split Left layout when configured in application branding', async () => {
+      const configSplit: hostedLoginService.HostedLoginConfig = {
+        ...mockConfig,
+        application: {
+          ...mockConfig.application,
+          branding: {
+            layout: 'SPLIT_LEFT',
+            theme: 'MIDNIGHT',
+            tagline: 'Custom Aerospace Authentication Platform',
+          },
+        },
+      };
+
+      vi.spyOn(hostedLoginService, 'getHostedLoginConfig').mockResolvedValue({
+        status: 'success',
+        data: configSplit,
+      });
+
+      renderHostedLoginPage('?token=hl_valid_token');
+
+      expect(await screen.findByTestId('layout-split-left')).toBeInTheDocument();
+      expect(screen.getByText('Custom Aerospace Authentication Platform')).toBeInTheDocument();
+      expect(screen.getByText('Enterprise single sign-on & multi-method auth')).toBeInTheDocument();
+    });
+
+    it('renders Minimal layout when configured in application branding', async () => {
+      const configMinimal: hostedLoginService.HostedLoginConfig = {
+        ...mockConfig,
+        application: {
+          ...mockConfig.application,
+          branding: {
+            layout: 'MINIMAL',
+            theme: 'EMERALD',
+          },
+        },
+      };
+
+      vi.spyOn(hostedLoginService, 'getHostedLoginConfig').mockResolvedValue({
+        status: 'success',
+        data: configMinimal,
+      });
+
+      renderHostedLoginPage('?token=hl_valid_token');
+
+      expect(await screen.findByTestId('layout-minimal')).toBeInTheDocument();
+      expect(screen.getByText(/Sign in via/i)).toBeInTheDocument();
     });
   });
 });

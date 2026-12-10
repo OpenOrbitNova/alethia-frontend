@@ -164,4 +164,76 @@ describe('Epic 28 Frontend: Application Access Policy Management (ALE-FE-031)', 
       expect(revokeSpy).toHaveBeenCalledWith(mockApplicationId, 'inv_2');
     });
   });
+
+  it('generates a full invitation URL containing client_id, redirect_uri, invitation_token, and copies to clipboard', async () => {
+    vi.spyOn(policyService, 'getAccessPolicy').mockResolvedValue({
+      status: 'success',
+      data: { type: 'INVITE_ONLY', allowedDomains: [] },
+    });
+    vi.spyOn(policyService, 'listInvitations').mockResolvedValue({
+      status: 'success',
+      data: [],
+    });
+    vi.spyOn(policyService, 'createInvitation').mockResolvedValue({
+      status: 'success',
+      data: {
+        _id: 'inv_abc',
+        applicationId: mockApplicationId,
+        email: 'alice@example.com',
+        status: 'PENDING',
+        token: 'inv_secret_token_123',
+        invitedByUserId: 'user_1',
+        expiresAt: new Date(Date.now() + 86400000 * 7).toISOString(),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    });
+
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, {
+      clipboard: {
+        writeText: writeTextMock,
+      },
+    });
+
+    render(
+      <ApplicationAccessPolicyManager
+        applicationId={mockApplicationId}
+        clientId="alethia_app_client_id_999"
+        appName="Test Storefront"
+      />,
+    );
+
+    await screen.findByText('Application Invitations');
+
+    // Enter email and custom redirect URI
+    const emailInput = screen.getByPlaceholderText('collaborator@example.com');
+    fireEvent.change(emailInput, { target: { value: 'alice@example.com' } });
+
+    // Select custom redirect URI
+    const selects = screen.getAllByRole('combobox');
+    const redirectSelect = selects[selects.length - 1];
+    fireEvent.change(redirectSelect, { target: { value: '__custom__' } });
+
+    const customUriInput = screen.getByPlaceholderText('https://app.example.com/oauth/callback');
+    fireEvent.change(customUriInput, { target: { value: 'http://localhost:4000/auth/callback' } });
+
+    // Submit invite
+    fireEvent.click(screen.getByRole('button', { name: /^Invite$/i }));
+
+    // Should display generated invitation card
+    expect(await screen.findByText(/Invitation Generated for alice@example.com/i)).toBeInTheDocument();
+    expect(screen.getByText(/Return target:/i)).toBeInTheDocument();
+
+    // The full URL should be rendered
+    const expectedUrl = `${window.location.origin}/oauth/authorize?client_id=alethia_app_client_id_999&redirect_uri=http%3A%2F%2Flocalhost%3A4000%2Fauth%2Fcallback&response_type=code&scope=openid+profile+email&invitation_token=inv_secret_token_123&email=alice%40example.com&mode=signup`;
+    expect(screen.getByText(expectedUrl)).toBeInTheDocument();
+
+    // Click Copy Link button
+    const copyBtns = screen.getAllByRole('button', { name: /Copy Link/i });
+    fireEvent.click(copyBtns[0]);
+
+    expect(writeTextMock).toHaveBeenCalledWith(expectedUrl);
+    expect(await screen.findByText('Copied!')).toBeInTheDocument();
+  });
 });

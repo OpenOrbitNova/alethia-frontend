@@ -1,12 +1,12 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { HostedAuthorizationPage } from '../../src/features/oauth/pages/HostedAuthorizationPage';
 import * as oauthService from '../../src/features/oauth/services/oauthService';
 
-describe('Epic 19: SSO Frontend Experience (ALE-FE-021)', () => {
-  const mockSsoTransaction: oauthService.HostedTransactionDetails = {
-    transactionId: 'tx_sso_frontend_123',
+describe('SSO Removal & Application Isolation Verification', () => {
+  const mockTransaction: oauthService.HostedTransactionDetails = {
+    transactionId: 'tx_isolation_123',
     application: {
       id: '672b1234567890abcdefcccc',
       name: 'Acme Dashboard',
@@ -26,21 +26,13 @@ describe('Epic 19: SSO Frontend Experience (ALE-FE-021)', () => {
     redirectUri: 'https://dashboard.acme.com/oauth/callback',
     status: 'PENDING',
     expiresAt: new Date(Date.now() + 600000).toISOString(),
-    sso: {
-      available: true,
-      user: {
-        id: '672b1234567890abcdef1234',
-        email: 'faizan@acme.com',
-        displayName: 'Faizan Khan',
-      },
-    },
   };
 
   beforeEach(() => {
     vi.restoreAllMocks();
   });
 
-  const renderHostedPage = (queryString = '?transaction_id=tx_sso_frontend_123') => {
+  const renderHostedPage = (queryString = '?transaction_id=tx_isolation_123') => {
     return render(
       <MemoryRouter initialEntries={[`/oauth/authorize${queryString}`]}>
         <HostedAuthorizationPage />
@@ -48,121 +40,47 @@ describe('Epic 19: SSO Frontend Experience (ALE-FE-021)', () => {
     );
   };
 
-  it('renders SSO continuation screen with trusted application info and authenticated user', async () => {
+  it('renders application login form rather than SSO continuation, enforcing explicit login', async () => {
     vi.spyOn(oauthService, 'getHostedTransactionDetails').mockResolvedValue({
       status: 'success',
-      data: mockSsoTransaction,
+      data: mockTransaction,
     });
 
     renderHostedPage();
 
-    expect(await screen.findByText('Continue with Alethia')).toBeInTheDocument();
-    expect(screen.getByText('Welcome back, Faizan Khan')).toBeInTheDocument();
-    expect(screen.getByText('faizan@acme.com')).toBeInTheDocument();
-    expect(screen.getByText('Signed in')).toBeInTheDocument();
-
-    // Verify scopes disclosure
-    expect(screen.getByText('Requested Permissions')).toBeInTheDocument();
-    expect(screen.getByText('Identity Verification')).toBeInTheDocument();
-
-    // Buttons
-    expect(screen.getByRole('button', { name: /Continue as Faizan Khan/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Use another account/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Cancel and return to Acme Dashboard/i })).toBeInTheDocument();
-  });
-
-  it('clicking Continue as user calls continueHostedTransaction and redirects to callback URL', async () => {
-    vi.spyOn(oauthService, 'getHostedTransactionDetails').mockResolvedValue({
-      status: 'success',
-      data: mockSsoTransaction,
-    });
-
-    const continueSpy = vi.spyOn(oauthService, 'continueHostedTransaction').mockResolvedValue({
-      status: 'success',
-      data: {
-        code: 'auth_code_sso_999',
-        redirectUri: 'https://dashboard.acme.com/oauth/callback?code=auth_code_sso_999',
-        user: {
-          id: '672b1234567890abcdef1234',
-          email: 'faizan@acme.com',
-          displayName: 'Faizan Khan',
-        },
-      },
-    });
-
-    renderHostedPage();
-
-    const continueBtn = await screen.findByRole('button', { name: /Continue as Faizan Khan/i });
-    fireEvent.click(continueBtn);
-
-    expect(continueSpy).toHaveBeenCalledWith('tx_sso_frontend_123');
-
-    await waitFor(() => {
-      expect(screen.getByText('Authorization Successful')).toBeInTheDocument();
-    });
-  });
-
-  it('clicking Use another account switches view to login form, and back button restores SSO view', async () => {
-    vi.spyOn(oauthService, 'getHostedTransactionDetails').mockResolvedValue({
-      status: 'success',
-      data: mockSsoTransaction,
-    });
-
-    renderHostedPage();
-
-    const switchBtn = await screen.findByRole('button', { name: /Use another account/i });
-    fireEvent.click(switchBtn);
-
-    // Should now show the credentials form
-    expect(await screen.findByPlaceholderText('user@example.com')).toBeInTheDocument();
+    expect(await screen.findByText('Sign in to Acme Dashboard')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('user@example.com')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('••••••••')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Sign in & Authorize/i })).toBeInTheDocument();
 
-    // Should display back button
-    const backBtn = screen.getByRole('button', { name: /Back to continue as Faizan Khan/i });
-    expect(backBtn).toBeInTheDocument();
-
-    // Clicking back restores SSO view
-    fireEvent.click(backBtn);
-    expect(await screen.findByRole('button', { name: /Continue as Faizan Khan/i })).toBeInTheDocument();
+    // Verify SSO continuation cards are NOT rendered
+    expect(screen.queryByText('Continue with Alethia')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Continue as/i })).not.toBeInTheDocument();
   });
 
-  it('displays tenant restriction error banner when account belongs to another organization', async () => {
-    const crossTenantTransaction: oauthService.HostedTransactionDetails = {
-      ...mockSsoTransaction,
-      sso: {
-        available: false,
-        error: 'Your signed-in account is not authorized for this organization.',
-      },
-    };
-
+  it('displays application-configured auth methods (Google, GitHub, Password)', async () => {
     vi.spyOn(oauthService, 'getHostedTransactionDetails').mockResolvedValue({
       status: 'success',
-      data: crossTenantTransaction,
+      data: mockTransaction,
     });
 
     renderHostedPage();
 
-    expect(await screen.findByText('Access Restricted')).toBeInTheDocument();
-    expect(
-      screen.getByText('Your signed-in account is not authorized for this organization.'),
-    ).toBeInTheDocument();
-
-    // Regular login form is presented so user can sign in with an authorized account
-    expect(screen.getByPlaceholderText('user@example.com')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('••••••••')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /continue with google/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /continue with github/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /sign in & authorize/i })).toBeInTheDocument();
   });
 
-  it('cancelling authorization calls cancelHostedTransaction and redirects back with error', async () => {
+  it('cancelling authorization calls cancelHostedTransaction and redirects back with access_denied', async () => {
     vi.spyOn(oauthService, 'getHostedTransactionDetails').mockResolvedValue({
       status: 'success',
-      data: mockSsoTransaction,
+      data: mockTransaction,
     });
 
     const cancelSpy = vi.spyOn(oauthService, 'cancelHostedTransaction').mockResolvedValue({
       status: 'success',
       data: {
-        transactionId: 'tx_sso_frontend_123',
+        transactionId: 'tx_isolation_123',
         status: 'CANCELLED',
         redirectUri: 'https://dashboard.acme.com/oauth/callback',
       },
@@ -173,6 +91,28 @@ describe('Epic 19: SSO Frontend Experience (ALE-FE-021)', () => {
     const cancelBtn = await screen.findByRole('button', { name: /Cancel and return to Acme Dashboard/i });
     fireEvent.click(cancelBtn);
 
-    expect(cancelSpy).toHaveBeenCalledWith('tx_sso_frontend_123');
+    expect(cancelSpy).toHaveBeenCalledWith('tx_isolation_123');
+  });
+
+  it('renders consent screen when consentRequired is returned for authenticated user', async () => {
+    vi.spyOn(oauthService, 'getHostedTransactionDetails').mockResolvedValue({
+      status: 'success',
+      data: {
+        ...mockTransaction,
+        consentRequired: true,
+        authenticatedUser: {
+          id: 'usr_mock_111',
+          email: 'faizan@acme.com',
+          displayName: 'Faizan Khan',
+        },
+      },
+    });
+
+    renderHostedPage('?transaction_id=tx_isolation_123&consent_required=true');
+
+    expect(await screen.findByRole('heading', { name: /authorize acme dashboard/i })).toBeInTheDocument();
+    expect(screen.getByText('faizan@acme.com')).toBeInTheDocument();
+    expect(screen.getByText('Requested Permissions')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /authorize acme dashboard/i })).toBeInTheDocument();
   });
 });

@@ -111,14 +111,47 @@ export const ApplicationIntegrationGuide: React.FC<ApplicationIntegrationGuidePr
       ? metadata.redirectUris[0]
       : 'https://your-app.example.com/callback';
 
-  const hostedLoginSnippet = `// Complete Epic 28 Flow: Server-to-Server Hosted Login & Token Exchange
+  const hostedLoginSnippet = `// Complete Flow: Server-to-Server Hosted Login, Code Exchange & Local JWT Decryption
 import express from 'express';
+import crypto from 'crypto';
 
 const app = express();
 const ALETHIA_API = '${baseUrl}';
 const CLIENT_ID = '${metadata.clientId}';
 const CLIENT_SECRET = process.env.ALETHIA_CLIENT_SECRET;
 const REDIRECT_URI = '${primaryRedirectUri}';
+
+// Helper: Locally verify and decode HS256 JWT using client secret (Zero remote API calls!)
+function verifyAndDecodeToken(token, clientSecret, expectedAudience) {
+  const [headerB64, payloadB64, signatureB64] = token.split('.');
+  
+  // 1. Verify HMAC-SHA256 signature using your unique client secret
+  const expectedSig = crypto
+    .createHmac('sha256', clientSecret)
+    .update(\`\${headerB64}.\${payloadB64}\`)
+    .digest('base64url');
+
+  const sigBuf = Buffer.from(signatureB64);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    throw new Error('Token signature invalid: secret mismatch or token tampered');
+  }
+
+  // 2. Decode claims
+  const claims = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+
+  // 3. Verify Audience (ensures tokens from other applications are rejected)
+  if (expectedAudience && claims.aud !== expectedAudience && claims.client_id !== expectedAudience) {
+    throw new Error(\`Audience mismatch: expected \${expectedAudience}, got \${claims.aud}\`);
+  }
+
+  // 4. Verify Expiration
+  if (claims.exp && claims.exp < Math.floor(Date.now() / 1000)) {
+    throw new Error('Token expired');
+  }
+
+  return claims;
+}
 
 // 1. Get Application Access Token (client_credentials)
 async function getApplicationToken() {
@@ -132,7 +165,7 @@ async function getApplicationToken() {
     }),
   });
   const data = await res.json();
-  return data.access_token; // Application token (token_type: 'application')
+  return data.access_token;
 }
 
 // 2. Initiate Hosted Login Session & Redirect User
@@ -152,11 +185,11 @@ app.get('/login', async (req, res) => {
     }),
   });
   const session = await sessionRes.json();
-  // Redirect end-user to Alethia's Hosted Login UI with single-use bootstrap token
+  // Redirect user to Alethia's Hosted Login UI (user logs in & grants consent on first visit)
   res.redirect(session.data.login_url);
 });
 
-// 3. Receive OAuth Callback & Exchange Code for Tokens
+// 3. Receive OAuth Callback, Exchange Code & Verify Token Locally
 app.get('/callback', async (req, res) => {
   const { code, state, error, error_description } = req.query;
   if (error) {
@@ -177,13 +210,20 @@ app.get('/callback', async (req, res) => {
   });
   const tokens = await tokenRes.json();
 
-  // Retrieve authenticated UserInfo
-  const userinfoRes = await fetch(\`\${ALETHIA_API}/api/v1/oauth/userinfo\`, {
-    headers: { 'Authorization': \`Bearer \${tokens.access_token}\` },
-  });
-  const user = await userinfoRes.json();
+  // Local Verification: Verify HMAC-SHA256 signature and extract user claims directly
+  // No need to query /oauth/userinfo on every request!
+  const verifiedUserClaims = verifyAndDecodeToken(tokens.access_token, CLIENT_SECRET, CLIENT_ID);
 
-  res.json({ message: 'Authentication successful', user, tokens });
+  res.json({
+    message: 'Authentication successful (locally verified)',
+    user: {
+      id: verifiedUserClaims.sub,
+      email: verifiedUserClaims.email,
+      name: verifiedUserClaims.name,
+      scope: verifiedUserClaims.scope,
+    },
+    tokens,
+  });
 });`;
 
   const reactSnippet = `// 1. Redirect user to Alethia OAuth with PKCE
@@ -228,20 +268,45 @@ const tokenRes = await fetch('${metadata.tokenEndpoint}', {
 const tokens = await tokenRes.json();
 console.log('Access token:', tokens.access_token);`;
 
-  const nodeSnippet = `// Node.js Backend Token Exchange
+  const nodeSnippet = `// Node.js Backend Token Exchange & Local Client Secret Verification
 import express from 'express';
+import crypto from 'crypto';
 
 const app = express();
+const CLIENT_ID = '${metadata.clientId}';
+const CLIENT_SECRET = process.env.ALETHIA_CLIENT_SECRET;
+
+// Helper: Verify HMAC-SHA256 signature locally with client secret (no remote /userinfo call)
+function verifyToken(token) {
+  const [headerB64, payloadB64, signatureB64] = token.split('.');
+  const expectedSig = crypto
+    .createHmac('sha256', CLIENT_SECRET)
+    .update(\`\${headerB64}.\${payloadB64}\`)
+    .digest('base64url');
+
+  const sigBuf = Buffer.from(signatureB64);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    throw new Error('Invalid signature: token was not issued for this client secret');
+  }
+
+  const claims = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+  
+  // Cross-app isolation check: ensure audience matches our client_id
+  if (claims.aud !== CLIENT_ID && claims.client_id !== CLIENT_ID) {
+    throw new Error('Audience mismatch: token belongs to a different application');
+  }
+  return claims;
+}
 
 app.get('/callback', async (req, res) => {
-  const { code, state } = req.query;
+  const { code } = req.query;
 
   const response = await fetch('${metadata.tokenEndpoint}', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
-      // For confidential clients, authenticate with Client Secret or HTTP Basic Auth
-      'Authorization': 'Basic ' + Buffer.from(\`${metadata.clientId}:\${process.env.ALETHIA_CLIENT_SECRET}\`).toString('base64')
+      'Authorization': 'Basic ' + Buffer.from(\`${metadata.clientId}:\${CLIENT_SECRET}\`).toString('base64')
     },
     body: new URLSearchParams({
       grant_type: 'authorization_code',
@@ -251,12 +316,11 @@ app.get('/callback', async (req, res) => {
   });
 
   const tokens = await response.json();
-  // Fetch user profile
-  const userinfoRes = await fetch('${metadata.userinfoEndpoint}', {
-    headers: { 'Authorization': \`Bearer \${tokens.access_token}\` }
-  });
-  const user = await userinfoRes.json();
-  res.json({ user, tokens });
+  
+  // Verify & extract user profile directly from access token locally:
+  const user = verifyToken(tokens.access_token);
+  // user contains: { sub, email, name, scope, tenant_id, client_id, exp }
+  res.json({ message: 'Locally verified!', user, tokens });
 });`;
 
   const curlSnippet = `# 1. Test OpenID Discovery
@@ -368,9 +432,9 @@ curl -X GET "${metadata.userinfoEndpoint}" \\
             <span className="text-[10px] uppercase font-bold text-green-600 tracking-wider">
               Step 2
             </span>
-            <p className="text-xs font-semibold text-gray-900">Redirect to Login</p>
+            <p className="text-xs font-semibold text-gray-900">Login & Consent</p>
             <p className="text-[11px] text-gray-500">
-              Send user to <code>/oauth/authorize</code> with client ID, scopes, and challenge.
+              Users authenticate with app-specific providers and review scopes on a dedicated consent screen.
             </p>
           </div>
 
@@ -380,7 +444,7 @@ curl -X GET "${metadata.userinfoEndpoint}" \\
             </span>
             <p className="text-xs font-semibold text-gray-900">Exchange Code</p>
             <p className="text-[11px] text-gray-500">
-              POST authorization code & <code>code_verifier</code> to <code>/oauth/token</code>.
+              POST authorization code & <code>client_secret</code> to <code>/oauth/token</code>.
             </p>
           </div>
 
@@ -388,9 +452,9 @@ curl -X GET "${metadata.userinfoEndpoint}" \\
             <span className="text-[10px] uppercase font-bold text-green-600 tracking-wider">
               Step 4
             </span>
-            <p className="text-xs font-semibold text-gray-900">Call APIs</p>
+            <p className="text-xs font-semibold text-gray-900">Verify Locally</p>
             <p className="text-[11px] text-gray-500">
-              Attach <code>Authorization: Bearer</code> token to call <code>/oauth/userinfo</code>.
+              Directly verify HMAC-SHA256 signature with your Client Secret to extract user claims without remote API calls.
             </p>
           </div>
         </div>
@@ -506,17 +570,21 @@ curl -X GET "${metadata.userinfoEndpoint}" \\
           <strong className="block text-emerald-900 font-bold">
             Security & Implementation Guidelines
           </strong>
-          <ul className="list-disc pl-4 space-y-0.5 text-emerald-800">
+          <ul className="list-disc pl-4 space-y-1 text-emerald-800">
             <li>
-              Always validate the <code>state</code> parameter on OAuth callback to prevent CSRF
-              attacks.
+              <strong>Direct Local Token Verification:</strong> Access tokens are symmetrically signed using HMAC-SHA256 with your application&apos;s unique <code>client_secret</code>. Verify signatures and extract user identity claims (<code>email</code>, <code>name</code>, <code>sub</code>) locally using native crypto—no need to invoke Alethia APIs on every incoming request.
             </li>
             <li>
-              Store tokens securely: avoid exposing Refresh Tokens in localStorage; use HTTP-only,
-              SameSite cookies or backend sessions.
+              <strong>Application Token Isolation:</strong> Tokens issued for Application A are bound to its unique client secret and <code>aud</code> claim. Application B will immediately reject tokens from Application A due to cryptographic signature mismatch and audience validation.
             </li>
             <li>
-              Verify that redirect URIs registered for this app strictly match your deployed domains.
+              <strong>Isolated Auth & First-Time Consent:</strong> Cross-application SSO auto-login is disabled. Users authenticate using only the providers configured for your application, and are presented with an OAuth Consent Screen on their first visit.
+            </li>
+            <li>
+              Always validate the <code>state</code> parameter on OAuth callback to prevent CSRF attacks.
+            </li>
+            <li>
+              Store tokens securely: avoid exposing Refresh Tokens in localStorage; use HTTP-only, SameSite cookies or backend sessions.
             </li>
           </ul>
         </div>

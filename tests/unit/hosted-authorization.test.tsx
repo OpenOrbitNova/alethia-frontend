@@ -48,7 +48,7 @@ describe('Epic 12: Hosted Authorization Flow (ALE-FE-015, ALE-FE-016, ALE-FE-017
       expect(screen.getByText('Unable to Authorize')).toBeInTheDocument();
     });
 
-    it('should fetch and display application name, Alethia branding, and requested scopes', async () => {
+    it('should fetch and display application name and Alethia branding', async () => {
       vi.spyOn(oauthService, 'getHostedTransactionDetails').mockResolvedValue({
         status: 'success',
         data: mockTransactionDetails,
@@ -58,11 +58,7 @@ describe('Epic 12: Hosted Authorization Flow (ALE-FE-015, ALE-FE-016, ALE-FE-017
 
       expect(await screen.findByText('Sign in to Acme Storefront')).toBeInTheDocument();
       expect(screen.getByText('Secured by Alethia Identity')).toBeInTheDocument();
-
-      // Verify scope consent items
-      expect(screen.getByText('Identity Verification')).toBeInTheDocument();
-      expect(screen.getByText('Profile Information')).toBeInTheDocument();
-      expect(screen.getAllByText('Email Address').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByText('Email Address')).toBeInTheDocument();
     });
 
     it('should initiate transaction when standard OAuth query parameters are passed directly', async () => {
@@ -300,6 +296,7 @@ describe('Epic 12: Hosted Authorization Flow (ALE-FE-015, ALE-FE-016, ALE-FE-017
         expect(initiateSpy).toHaveBeenCalledWith('google', {
           applicationId: '672b1234567890abcdefcccc',
           redirectUri: 'https://client.example.com/oauth/callback',
+          oauthTransactionId: 'tx_auth_mock_123',
         });
         expect(window.location.href).toBe('https://accounts.google.com/o/oauth2/v2/auth?client_id=mock_google');
       });
@@ -324,6 +321,85 @@ describe('Epic 12: Hosted Authorization Flow (ALE-FE-015, ALE-FE-016, ALE-FE-017
 
       expect(await screen.findByText('No Authentication Methods Enabled')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /sign in & authorize/i })).not.toBeInTheDocument();
+    });
+  });
+
+  describe('OAuth First-Time Consent Screen Flow', () => {
+    it('should transition to consent screen when user logs in and consent is required', async () => {
+      vi.spyOn(oauthService, 'getHostedTransactionDetails').mockResolvedValue({
+        status: 'success',
+        data: mockTransactionDetails,
+      });
+
+      vi.spyOn(oauthService, 'authenticateHostedTransaction').mockResolvedValue({
+        status: 'success',
+        data: {
+          consentRequired: true,
+          user: {
+            id: 'usr_first_time_111',
+            email: 'newuser@example.com',
+            displayName: 'New User',
+          },
+          scopes: ['openid', 'profile', 'email'],
+        },
+      });
+
+      renderHostedPage('?transaction_id=tx_auth_mock_123');
+
+      const emailInput = await screen.findByPlaceholderText('user@example.com');
+      const passwordInput = screen.getByPlaceholderText('••••••••');
+      const submitBtn = screen.getByRole('button', { name: /sign in & authorize/i });
+
+      fireEvent.change(emailInput, { target: { value: 'newuser@example.com' } });
+      fireEvent.change(passwordInput, { target: { value: 'ValidPassword123!' } });
+      fireEvent.click(submitBtn);
+
+      // Verify consent screen appears
+      expect(await screen.findByRole('heading', { name: /authorize acme storefront/i })).toBeInTheDocument();
+      expect(screen.getByText('newuser@example.com')).toBeInTheDocument();
+      expect(screen.getByText(/would like permission to/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /authorize acme storefront/i })).toBeInTheDocument();
+    });
+
+    it('should grant consent and redirect to client callback with code when user clicks Authorize', async () => {
+      vi.spyOn(oauthService, 'getHostedTransactionDetails').mockResolvedValue({
+        status: 'success',
+        data: {
+          ...mockTransactionDetails,
+          consentRequired: true,
+          authenticatedUser: {
+            id: 'usr_first_time_111',
+            email: 'newuser@example.com',
+            displayName: 'New User',
+          },
+        },
+      });
+
+      const grantSpy = vi.spyOn(oauthService, 'grantOAuthConsent').mockResolvedValue({
+        status: 'success',
+        data: {
+          transactionId: 'tx_auth_mock_123',
+          redirectUri: 'https://client.example.com/oauth/callback?code=code_after_consent_777',
+          code: 'code_after_consent_777',
+        },
+      });
+
+      const originalLocation = window.location;
+      delete (window as any).location;
+      window.location = { ...originalLocation, href: '' } as any;
+
+      renderHostedPage('?transaction_id=tx_auth_mock_123&consent_required=true');
+
+      expect(await screen.findByRole('heading', { name: /authorize acme storefront/i })).toBeInTheDocument();
+      const authorizeBtn = screen.getByRole('button', { name: /authorize acme storefront/i });
+      fireEvent.click(authorizeBtn);
+
+      await waitFor(() => {
+        expect(grantSpy).toHaveBeenCalledWith('tx_auth_mock_123');
+        expect(window.location.href).toBe('https://client.example.com/oauth/callback?code=code_after_consent_777');
+      });
+
+      (window as any).location = originalLocation;
     });
   });
 });

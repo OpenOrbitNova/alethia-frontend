@@ -81,9 +81,12 @@ export interface OAuthAuthorizeResponseData {
 
 export async function initiateOAuthLogin(
   provider: 'google' | 'github',
-  params: { applicationId: string; redirectUri?: string },
+  params: { applicationId: string; oauthTransactionId?: string; redirectUri?: string },
 ): Promise<ApiResponse<OAuthAuthorizeResponseData>> {
   const query = new URLSearchParams({ applicationId: params.applicationId });
+  if (params.oauthTransactionId) {
+    query.set('oauthTransactionId', params.oauthTransactionId);
+  }
   if (params.redirectUri) {
     query.set('redirectUri', params.redirectUri);
   }

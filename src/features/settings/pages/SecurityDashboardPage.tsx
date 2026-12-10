@@ -1,21 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
-  ShieldCheck,
   KeyRound,
   Laptop,
-  Link2,
   History,
   ChevronRight,
   AlertTriangle,
   RefreshCw,
   Lock,
-  ArrowLeft,
   CheckCircle2,
 } from 'lucide-react';
 import { useAuth } from '../../authentication/context/AuthContext';
 import { getSessions, SessionItem } from '../services/sessionService';
-import { getConnectedIdentities, ConnectedProvider } from '../services/identitiesService';
+import { getConnectedIdentities } from '../services/identitiesService';
 import { getLoginHistory, LoginHistoryItem } from '../services/loginHistoryService';
 
 export const SecurityDashboardPage: React.FC = () => {
@@ -27,7 +24,6 @@ export const SecurityDashboardPage: React.FC = () => {
 
   const [sessions, setSessions] = useState<SessionItem[]>([]);
   const [hasPassword, setHasPassword] = useState<boolean>(true);
-  const [providers, setProviders] = useState<ConnectedProvider[]>([]);
   const [recentLogin, setRecentLogin] = useState<LoginHistoryItem | null>(null);
 
   useEffect(() => {
@@ -51,7 +47,6 @@ export const SecurityDashboardPage: React.FC = () => {
 
       setSessions(sessionsData);
       setHasPassword(identitiesData.hasPassword);
-      setProviders(identitiesData.providers);
       setRecentLogin(historyData.data?.[0] || null);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to load security dashboard data');
@@ -61,7 +56,6 @@ export const SecurityDashboardPage: React.FC = () => {
   };
 
   const activeSessionCount = sessions.length;
-  const connectedAccountCount = providers.length;
 
   const formatRecentDevice = (
     device?: string | { browser?: string; os?: string },
@@ -90,37 +84,31 @@ export const SecurityDashboardPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 py-10 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-5xl mx-auto space-y-8">
-        {/* Header & Back link */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-slate-200">
-          <div className="space-y-1">
-            <Link
-              to="/dashboard"
-              className="inline-flex items-center text-sm font-medium text-slate-500 hover:text-slate-800 transition mb-2"
-            >
-              <ArrowLeft className="w-4 h-4 mr-1.5" />
-              Back to Dashboard
-            </Link>
-            <h1 className="text-3xl font-bold tracking-tight text-slate-900 flex items-center gap-3">
-              <ShieldCheck className="w-8 h-8 text-indigo-600" />
-              Security Settings
-            </h1>
-            <p className="text-slate-600 text-sm">
-              Review and manage your account authentication, active sessions, and security history.
-            </p>
-          </div>
+    <div className="py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6">
+      {/* Header (Alexandria / Applications style) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl lg:text-2xl font-bold text-gray-900 tracking-tight flex items-center space-x-2.5">
+            <span>Security Settings</span>
+          </h1>
+          <p className="text-xs text-gray-500 mt-1 max-w-2xl leading-relaxed">
+            Review and manage your account authentication, active sessions, and security history.
+          </p>
+        </div>
 
+        <div className="flex items-center space-x-3 w-full sm:w-auto">
           <button
+            type="button"
             onClick={loadDashboardData}
             disabled={loading}
-            className="inline-flex items-center px-3.5 py-2 text-sm font-medium rounded-lg text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 shadow-sm transition disabled:opacity-50"
+            className="px-4 py-2 bg-white hover:bg-gray-50 border border-gray-200 text-gray-700 text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition shrink-0 shadow-sm disabled:opacity-50"
             aria-label="Refresh security data"
           >
-            <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin text-indigo-600' : ''}`} />
-            Refresh
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-emerald-600' : 'text-gray-500'}`} />
+            <span>Refresh</span>
           </button>
         </div>
+      </div>
 
         {/* Global Error Banner */}
         {error && (
@@ -156,8 +144,8 @@ export const SecurityDashboardPage: React.FC = () => {
 
         {/* Loading State Skeleton */}
         {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6" aria-busy="true" aria-label="Loading security information">
-            {[1, 2, 3, 4].map((n) => (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6" aria-busy="true" aria-label="Loading security information">
+            {[1, 2, 3].map((n) => (
               <div key={n} className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm animate-pulse space-y-4">
                 <div className="w-10 h-10 bg-slate-200 rounded-xl" />
                 <div className="h-5 bg-slate-200 rounded w-1/3" />
@@ -168,7 +156,7 @@ export const SecurityDashboardPage: React.FC = () => {
           </div>
         ) : (
           /* High-Level Security Overview Cards */
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* Password Card */}
             <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between hover:border-slate-300 transition group">
               <div>
@@ -214,32 +202,6 @@ export const SecurityDashboardPage: React.FC = () => {
                   className="text-sm font-semibold text-indigo-600 group-hover:text-indigo-700 inline-flex items-center hover:underline focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded"
                 >
                   Manage Sessions <ChevronRight className="w-4 h-4 ml-1" />
-                </Link>
-              </div>
-            </div>
-
-            {/* Connected Accounts Card */}
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between hover:border-slate-300 transition group">
-              <div>
-                <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center mb-4">
-                  <Link2 className="w-5 h-5" />
-                </div>
-                <h3 className="text-lg font-bold text-slate-900">Connected Accounts</h3>
-                <p className="text-sm text-slate-600 mt-1">
-                  {connectedAccountCount === 0
-                    ? 'No external OAuth accounts connected to your identity.'
-                    : `${connectedAccountCount} external identity provider${connectedAccountCount === 1 ? '' : 's'} linked.`}
-                </p>
-              </div>
-              <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700">
-                  {connectedAccountCount} Connected
-                </span>
-                <Link
-                  to="/settings/security/connected-accounts"
-                  className="text-sm font-semibold text-indigo-600 group-hover:text-indigo-700 inline-flex items-center hover:underline focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded"
-                >
-                  Manage Accounts <ChevronRight className="w-4 h-4 ml-1" />
                 </Link>
               </div>
             </div>
@@ -302,20 +264,6 @@ export const SecurityDashboardPage: React.FC = () => {
             </Link>
 
             <Link
-              to="/settings/security/connected-accounts"
-              className="py-3.5 flex items-center justify-between text-slate-700 hover:text-indigo-600 hover:bg-slate-50 px-3 rounded-lg transition"
-            >
-              <div className="flex items-center gap-3">
-                <Link2 className="w-5 h-5 text-slate-400" />
-                <div>
-                  <div className="text-sm font-semibold">Connected Accounts</div>
-                  <div className="text-xs text-slate-500">Manage Google, GitHub, and external sign-in identities</div>
-                </div>
-              </div>
-              <ChevronRight className="w-4 h-4 text-slate-400" />
-            </Link>
-
-            <Link
               to="/settings/security/login-history"
               className="py-3.5 flex items-center justify-between text-slate-700 hover:text-indigo-600 hover:bg-slate-50 px-3 rounded-lg transition"
             >
@@ -331,6 +279,5 @@ export const SecurityDashboardPage: React.FC = () => {
           </div>
         </div>
       </div>
-    </div>
   );
 };

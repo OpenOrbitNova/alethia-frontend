@@ -1,4 +1,5 @@
 import { request, ApiResponse } from '../../../services/apiClient';
+import { ApplicationBranding } from '../../oauth/types/branding';
 
 export type ApplicationStatus = 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED' | 'REVOKED';
 export type AuthMethod = 'PASSWORD' | 'GOOGLE' | 'GITHUB';
@@ -12,6 +13,7 @@ export interface ApplicationDto {
   clientId: string;
   status: ApplicationStatus;
   authMethods: AuthMethod[];
+  branding?: ApplicationBranding;
   clientSecretRotatedAt?: string;
   createdAt: string;
   updatedAt: string;
@@ -26,6 +28,7 @@ export interface CreateApplicationRequest {
   name: string;
   description?: string;
   authMethods?: AuthMethod[];
+  branding?: Partial<ApplicationBranding>;
 }
 
 export interface CreateApplicationResponseData {
@@ -37,6 +40,7 @@ export interface UpdateApplicationRequest {
   name?: string;
   description?: string;
   authMethods?: AuthMethod[];
+  branding?: Partial<ApplicationBranding>;
 }
 
 export interface RedirectUriDto {

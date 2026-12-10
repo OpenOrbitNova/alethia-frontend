@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import {
-  ArrowLeft,
   UserPlus,
   Search,
   Crown,
@@ -10,7 +9,6 @@ import {
   Loader2,
   Shield,
   X,
-  Building2,
 } from 'lucide-react';
 import {
   getOrganization,
@@ -23,9 +21,12 @@ import {
   OrganizationMemberRole,
 } from '../services/organizationService';
 import { ApiClientError } from '../../../services/apiClient';
+import { useWorkspace } from '../context/WorkspaceContext';
 
 export const MembersPage: React.FC = () => {
-  const { idOrSlug } = useParams<{ idOrSlug: string }>();
+  const { idOrSlug: routeParam } = useParams<{ idOrSlug?: string }>();
+  const { currentOrganization } = useWorkspace();
+  const idOrSlug = routeParam || currentOrganization?.slug || currentOrganization?.id;
 
   const [org, setOrg] = useState<OrganizationDto | null>(null);
   const [currentUserRole, setCurrentUserRole] = useState<OrganizationMemberRole | null>(null);
@@ -169,107 +170,87 @@ export const MembersPage: React.FC = () => {
   });
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
-      {/* Top Header */}
-      <header className="bg-white border-b border-gray-200 sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center space-x-4">
-            <Link
-              to={`/organizations/${idOrSlug}`}
-              className="p-2 rounded-xl text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition-colors"
-              title="Back to Dashboard"
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </Link>
-
-            <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 bg-green-600 rounded-xl flex items-center justify-center text-white shadow-md shadow-green-100">
-                <Building2 className="w-5 h-5" />
-              </div>
-              <div>
-                <h1 className="font-bold text-gray-900 text-base leading-none">
-                  {org?.name || 'Organization Workspace'}
-                </h1>
-                <p className="text-xs font-mono text-gray-400 mt-0.5">
-                  /{org?.slug || idOrSlug} / members
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center space-x-3">
-            <Link
-              to={`/organizations/${idOrSlug}`}
-              className="text-xs font-medium text-gray-600 hover:text-gray-900 bg-gray-50 hover:bg-gray-100 border border-gray-200 px-3 py-1.5 rounded-xl transition-colors"
-            >
-              Back to Overview
-            </Link>
-          </div>
+    <div className="py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6">
+      {/* Header & Search / Add Member Bar (Alexandria / Applications style) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl lg:text-2xl font-bold text-gray-900 tracking-tight flex items-center space-x-2.5">
+            <span>Members</span>
+          </h1>
+          <p className="text-xs text-gray-500 mt-1 max-w-2xl leading-relaxed">
+            Manage member roles and role-based access control (RBAC) permissions for {org?.name || 'this workspace'}.
+          </p>
         </div>
-      </header>
 
-      {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-        {/* Page Title & Add Member Action */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h2 className="text-2xl font-bold text-gray-900">Organization Members</h2>
-            <p className="text-sm text-gray-500 mt-0.5">
-              Manage member roles and role-based access control (RBAC) permissions.
-            </p>
+        <div className="flex items-center space-x-3 w-full sm:w-auto">
+          {/* Search Input */}
+          <div className="relative flex-1 sm:w-64 lg:w-72">
+            <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search members..."
+              className="w-full pl-9 pr-8 py-2 bg-white border border-gray-200 rounded-xl text-xs text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition shadow-sm"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-0.5"
+                aria-label="Clear search"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
 
           {canManageMembers && (
             <button
+              type="button"
               onClick={() => {
                 setAddError(null);
                 setAddEmail('');
                 setAddRole('DEVELOPER');
                 setIsAddModalOpen(true);
               }}
-              className="inline-flex items-center px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white font-medium text-sm rounded-xl transition-all shadow-md shadow-green-200"
+              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition shrink-0 shadow-sm"
             >
-              <UserPlus className="w-4 h-4 mr-2" />
-              Add Member
+              <UserPlus className="w-4 h-4" />
+              <span>Add Member</span>
             </button>
           )}
         </div>
+      </div>
 
-        {/* Global Error Banner */}
-        {errorMessage && (
-          <div className="p-4 bg-red-50 border border-red-200 rounded-2xl text-sm text-red-700 flex items-start space-x-2">
-            <AlertCircle className="w-5 h-5 flex-shrink-0 text-red-500 mt-0.5" />
-            <span>{errorMessage}</span>
-          </div>
-        )}
+      {/* Global Error Banner */}
+      {errorMessage && (
+        <div className="p-4 bg-red-50 border border-red-200 rounded-2xl text-sm text-red-700 flex items-start space-x-2">
+          <AlertCircle className="w-5 h-5 flex-shrink-0 text-red-500 mt-0.5" />
+          <span>{errorMessage}</span>
+        </div>
+      )}
 
-        {/* Loading State */}
-        {isLoading && (
-          <div className="flex flex-col items-center justify-center py-20 space-y-3">
-            <Loader2 className="w-8 h-8 animate-spin text-green-600" />
-            <p className="text-sm text-gray-500">Loading organization members...</p>
-          </div>
-        )}
+      {/* Loading State */}
+      {isLoading && (
+        <div className="flex flex-col items-center justify-center py-20 space-y-3">
+          <Loader2 className="w-8 h-8 animate-spin text-green-600" />
+          <p className="text-sm text-gray-500">Loading organization members...</p>
+        </div>
+      )}
 
-        {/* Content Table Card */}
-        {!isLoading && !errorMessage && (
-          <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
-            {/* Search Filter Header */}
-            <div className="p-4 border-b border-gray-100 flex items-center justify-between">
-              <div className="relative w-full max-w-xs">
-                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search members..."
-                  className="w-full pl-9 pr-3.5 py-1.5 text-xs rounded-xl border border-gray-200 bg-gray-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-green-100 focus:border-green-600 transition-all"
-                />
-              </div>
-              <div className="text-xs text-gray-500 font-medium">
-                {filteredMembers.length} {filteredMembers.length === 1 ? 'member' : 'members'}
-              </div>
+      {/* Content Table Card */}
+      {!isLoading && !errorMessage && (
+        <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
+          {/* Table Summary Bar */}
+          <div className="px-6 py-3 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
+            <span className="text-xs text-gray-500 font-medium">
+              Workspace Members
+            </span>
+            <div className="text-xs text-gray-500 font-medium">
+              {filteredMembers.length} {filteredMembers.length === 1 ? 'member' : 'members'}
             </div>
+          </div>
 
             {/* Members List Table */}
             <div className="overflow-x-auto">
@@ -376,7 +357,6 @@ export const MembersPage: React.FC = () => {
             </div>
           </div>
         )}
-      </main>
 
       {/* Add Member Modal */}
       {isAddModalOpen && (

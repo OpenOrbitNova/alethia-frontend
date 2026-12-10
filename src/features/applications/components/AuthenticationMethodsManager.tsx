@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import {
   Shield,
   KeyRound,
-  Globe,
   Github,
   AlertCircle,
   Loader2,
@@ -16,6 +15,7 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react';
+import { GoogleIcon } from '../../../components/icons/GoogleIcon';
 import {
   getAuthenticationMethods,
   updateAuthenticationMethods,
@@ -53,7 +53,7 @@ const PROVIDERS: ProviderConfig[] = [
     key: 'google',
     name: 'Google OAuth 2.0',
     description: 'Authenticate users with Google accounts and OpenID Connect federation.',
-    icon: Globe,
+    icon: GoogleIcon,
   },
   {
     key: 'github',
@@ -512,7 +512,8 @@ export const AuthenticationMethodsManager: React.FC<AuthenticationMethodsManager
               <form onSubmit={handleSaveProviderConfig} className="space-y-4">
                 {/* Callback URL Box */}
                 {(() => {
-                  const callbackUri = `${window.location.origin}/api/v1/auth/${activeModalProvider.key}/callback`;
+                  const backendBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001';
+                  const callbackUri = `${backendBaseUrl}/api/v1/auth/${activeModalProvider.key}/callback`;
                   return (
                     <div className="bg-gray-50 border border-gray-200 rounded-xl p-3.5 space-y-1.5">
                       <div className="flex items-center justify-between">

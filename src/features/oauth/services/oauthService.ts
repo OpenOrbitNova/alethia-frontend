@@ -1,10 +1,12 @@
 import { request, ApiResponse } from '../../../services/apiClient';
+import { ApplicationBranding } from '../types/branding';
 
 export interface ApplicationMetadata {
   id: string;
   name: string;
   slug: string;
   clientId: string;
+  branding?: ApplicationBranding;
 }
 
 export interface ProviderState {
@@ -30,6 +32,10 @@ export interface HostedTransactionDetails {
   scopes: string[];
   authMethods: ApplicationAuthMethodsState;
   redirectUri: string;
+  accessPolicy?: {
+    type: 'PUBLIC' | 'INVITE_ONLY' | 'DOMAIN_RESTRICTED';
+    allowedDomains?: string[];
+  };
   status:
     | 'PENDING'
     | 'AUTHENTICATING'
@@ -39,6 +45,12 @@ export interface HostedTransactionDetails {
     | 'EXPIRED'
     | 'CANCELLED';
   expiresAt: string;
+  authenticatedUser?: {
+    id: string;
+    email?: string;
+    displayName?: string;
+  };
+  consentRequired?: boolean;
   sso?: {
     available: boolean;
     user?: {
@@ -76,19 +88,36 @@ export interface AuthorizeResultData {
 export interface AuthenticateTransactionPayload {
   email: string;
   password: string;
+  mode?: 'login' | 'signup';
+  isSignUp?: boolean;
+  name?: string;
+  firstName?: string;
+  lastName?: string;
+  invitationToken?: string;
 }
 
 export interface AuthenticateTransactionResponse {
-  session: {
+  consentRequired?: boolean;
+  session?: {
     sessionId: string;
     expiresAt: string;
   };
-  user: {
+  user?: {
     id: string;
     email: string;
     displayName?: string;
   };
+  code?: string;
+  state?: string;
+  redirectUri?: string;
+  scopes?: string[];
+}
+
+export interface GrantConsentResponse {
+  code: string;
+  state?: string;
   redirectUri: string;
+  transactionId?: string;
 }
 
 export interface CancelTransactionResponse {
@@ -126,6 +155,30 @@ export async function initiateOAuthAuthorization(
     headers: {
       Accept: 'application/json',
     },
+  });
+}
+
+export interface PublicClientInfo {
+  application: {
+    id: string;
+    name: string;
+    slug: string;
+    clientId: string;
+    description?: string;
+    branding?: ApplicationBranding;
+  };
+  organization: {
+    id: string;
+    name: string;
+  };
+}
+
+/**
+ * Retrieves public application metadata and branding by clientId.
+ */
+export async function getPublicClientInfo(clientId: string): Promise<ApiResponse<PublicClientInfo>> {
+  return request<ApiResponse<PublicClientInfo>>(`/oauth/client-info?client_id=${encodeURIComponent(clientId)}`, {
+    method: 'GET',
   });
 }
 
@@ -167,6 +220,20 @@ export async function cancelHostedTransaction(
 ): Promise<ApiResponse<CancelTransactionResponse>> {
   return request<ApiResponse<CancelTransactionResponse>>(
     `/api/v1/oauth/transactions/${encodeURIComponent(transactionId)}/cancel`,
+    {
+      method: 'POST',
+    },
+  );
+}
+
+/**
+ * Grants user consent for requested scopes and completes authorization.
+ */
+export async function grantOAuthConsent(
+  transactionId: string,
+): Promise<ApiResponse<GrantConsentResponse>> {
+  return request<ApiResponse<GrantConsentResponse>>(
+    `/api/v1/oauth/transactions/${encodeURIComponent(transactionId)}/consent`,
     {
       method: 'POST',
     },

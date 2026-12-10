@@ -1,38 +1,38 @@
 import React, { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useLocation } from 'react-router-dom';
 import {
   ShieldCheck,
   AlertCircle,
   Loader2,
-  Lock,
-  Eye,
-  EyeOff,
   CheckCircle2,
   AlertTriangle,
-  Github,
-  Globe,
   XCircle,
   Check,
-  ArrowRight,
-  ArrowLeft,
 } from 'lucide-react';
 import {
   getHostedTransactionDetails,
   initiateOAuthAuthorization,
   authenticateHostedTransaction,
-  continueHostedTransaction,
+  grantOAuthConsent,
   cancelHostedTransaction,
   HostedTransactionDetails,
 } from '../services/oauthService';
+import {
+  getHostedLoginConfig,
+  authorizeHostedLogin,
+} from '../services/hostedLoginService';
 import { initiateOAuthLogin } from '../../authentication/services/authService';
 import { ApiClientError } from '../../../services/apiClient';
-import { useOptionalAuth } from '../../authentication/context/AuthContext';
+import { HostedAuthorizationLayout } from '../components/HostedAuthorizationLayout';
+import { AuthFormView } from '../components/AuthFormView';
+import { resolveThemeStyles } from '../types/branding';
 
 export const HostedAuthorizationPage: React.FC = () => {
-  const auth = useOptionalAuth();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
 
   // Query parameter extraction
+  const tokenParam = searchParams.get('token');
   const transactionIdParam = searchParams.get('transaction_id') || searchParams.get('transactionId');
   const clientIdParam = searchParams.get('client_id');
   const redirectUriParam = searchParams.get('redirect_uri');
@@ -43,6 +43,33 @@ export const HostedAuthorizationPage: React.FC = () => {
   const codeChallengeMethodParam = searchParams.get('code_challenge_method');
   const nonceParam = searchParams.get('nonce');
 
+  const invitationParam =
+    searchParams.get('invitation_token') ||
+    searchParams.get('invitation') ||
+    searchParams.get('invite') ||
+    (tokenParam && tokenParam.startsWith('inv_') ? tokenParam : '');
+  const emailParam = searchParams.get('email') || '';
+  const modeParam = searchParams.get('mode') || searchParams.get('prompt') || '';
+  const themeParam =
+    searchParams.get('theme') ||
+    searchParams.get('theme_id') ||
+    searchParams.get('theme_preset') ||
+    '';
+
+  // Keep bootstrap token in state, strip from URL bar
+  const [bootstrapToken, setBootstrapToken] = useState<string | null>(
+    tokenParam && tokenParam.startsWith('hl_')
+      ? tokenParam
+      : !tokenParam?.startsWith('inv_')
+        ? tokenParam
+        : null,
+  );
+
+  const consentRequiredParam = searchParams.get('consent_required') === 'true';
+  const [isConsentStep, setIsConsentStep] = useState<boolean>(consentRequiredParam);
+  const [consentingUser, setConsentingUser] = useState<{ id?: string; email?: string; displayName?: string } | null>(null);
+  const [isGrantingConsent, setIsGrantingConsent] = useState<boolean>(false);
+
   // Component state
   const [transactionId, setTransactionId] = useState<string | null>(transactionIdParam);
   const [transaction, setTransaction] = useState<HostedTransactionDetails | null>(null);
@@ -51,18 +78,63 @@ export const HostedAuthorizationPage: React.FC = () => {
   const [isCancelling, setIsCancelling] = useState<boolean>(false);
   const [isSubmittingProvider, setIsSubmittingProvider] = useState<'google' | 'github' | null>(null);
 
-  // Form state
-  const [email, setEmail] = useState('');
+  // Form state: 'signin' | 'signup'
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>(
+    modeParam === 'signup' || modeParam === 'create' || Boolean(invitationParam)
+      ? 'signup'
+      : 'signin',
+  );
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [email, setEmail] = useState(emailParam);
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [invitationToken, setInvitationToken] = useState(invitationParam);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   // Error & Status states
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [policyErrorType, setPolicyErrorType] = useState<
+    'GENERIC' | 'INVITATION_REQUIRED' | 'DOMAIN_NOT_ALLOWED' | 'USER_SUSPENDED' | 'EXPIRED' | null
+  >(null);
   const [isLocked, setIsLocked] = useState(false);
   const [lockoutMessage, setLockoutMessage] = useState<string | null>(null);
   const [successRedirectUri, setSuccessRedirectUri] = useState<string | null>(null);
-  const [showAlternativeAccount, setShowAlternativeAccount] = useState<boolean>(false);
+
+  // Immediately strip bootstrap token from the URL bar on load (ALE-FE-029)
+  useEffect(() => {
+    if (tokenParam) {
+      setBootstrapToken(tokenParam);
+      try {
+        window.history.replaceState({}, '', window.location.pathname);
+      } catch {
+        // Safe fallback for test environments
+      }
+    }
+  }, [tokenParam]);
+
+  const handlePolicyError = (message: string) => {
+    const lower = message.toLowerCase();
+    if (lower.includes('invite') || lower.includes('invitation')) {
+      setPolicyErrorType('INVITATION_REQUIRED');
+      setErrorMessage(
+        'This application requires an invitation to sign in. If you have an invitation token, enter it below.',
+      );
+    } else if (lower.includes('domain')) {
+      setPolicyErrorType('DOMAIN_NOT_ALLOWED');
+      setErrorMessage(
+        'Your email domain is not authorized to access this application according to the organization domain policy.',
+      );
+    } else if (lower.includes('suspended') || lower.includes('revoked')) {
+      setPolicyErrorType('USER_SUSPENDED');
+      setErrorMessage(
+        'Your access to this application has been suspended or revoked. Please contact the organization administrator.',
+      );
+    } else {
+      setPolicyErrorType('GENERIC');
+      setErrorMessage(message);
+    }
+  };
 
   // Step 1: Initialize transaction or fetch existing transaction details
   useEffect(() => {
@@ -72,6 +144,66 @@ export const HostedAuthorizationPage: React.FC = () => {
 
     const initialize = async () => {
       try {
+        const activeBootstrapToken = bootstrapToken || tokenParam;
+
+        if (activeBootstrapToken) {
+          // Epic 28 Server-Side Hosted Login Bootstrap flow
+          const configRes = await getHostedLoginConfig(activeBootstrapToken);
+          if (!configRes.data) {
+            throw new ApiClientError('Invalid application login configuration received', 'INVALID_CONFIG', 400);
+          }
+          const appConfig = configRes.data;
+
+          if (isMounted) {
+            setTransaction({
+              transactionId: appConfig.session.id,
+              application: {
+                id: appConfig.application.id,
+                name: appConfig.application.name,
+                slug: appConfig.application.slug,
+                clientId: appConfig.application.clientId,
+                branding: appConfig.application.branding,
+              },
+              organization: {
+                id: appConfig.organization.slug,
+                name: appConfig.organization.name,
+              },
+              scopes: ['openid', 'profile', 'email'],
+              redirectUri: appConfig.session.redirectUri,
+              accessPolicy: appConfig.accessPolicy,
+              authMethods: {
+                password: {
+                  available: appConfig.authentication.password,
+                  enabled: appConfig.authentication.password,
+                  configured: appConfig.authentication.password,
+                },
+                google: {
+                  available: appConfig.authentication.google,
+                  enabled: appConfig.authentication.google,
+                  configured: appConfig.authentication.google,
+                },
+                github: {
+                  available: appConfig.authentication.github,
+                  enabled: appConfig.authentication.github,
+                  configured: appConfig.authentication.github,
+                },
+              },
+              status: 'PENDING',
+              expiresAt: new Date(Date.now() + 1800000).toISOString(),
+            });
+
+            if ((appConfig as any).consentRequired || consentRequiredParam) {
+              setIsConsentStep(true);
+            }
+
+            if ((appConfig as any).authenticatedUser) {
+              setConsentingUser((appConfig as any).authenticatedUser);
+            }
+          }
+
+          return;
+        }
+
         let activeTxId = transactionId;
 
         // If no transaction_id provided, but standard OAuth parameters exist, initiate it via backend
@@ -87,15 +219,6 @@ export const HostedAuthorizationPage: React.FC = () => {
             nonce: nonceParam || undefined,
           });
 
-          if (initRes.data?.authenticated && initRes.data.redirectUri) {
-            // User was already authenticated with valid SSO session
-            if (isMounted) {
-              setSuccessRedirectUri(initRes.data.redirectUri);
-              window.location.href = initRes.data.redirectUri;
-            }
-            return;
-          }
-
           if (initRes.data?.transactionId) {
             activeTxId = initRes.data.transactionId;
             if (isMounted) {
@@ -105,21 +228,41 @@ export const HostedAuthorizationPage: React.FC = () => {
         }
 
         if (!activeTxId) {
-          throw new ApiClientError(
-            'Invalid authorization request: missing transaction_id or required OAuth client_id and redirect_uri.',
-            'INVALID_REQUEST',
-            400,
-          );
+          const isHostedLoginPath =
+            (typeof window !== 'undefined' && window.location.pathname.includes('hosted-login')) ||
+            location.pathname.includes('hosted-login');
+          if (isHostedLoginPath) {
+            throw new ApiClientError(
+              'Missing hosted login bootstrap token. Please launch the login flow from your application.',
+              'INVALID_REQUEST',
+              400,
+            );
+          } else {
+            throw new ApiClientError(
+              'Invalid authorization request: Missing transaction ID or OAuth parameters.',
+              'INVALID_REQUEST',
+              400,
+            );
+          }
         }
 
         // Fetch safe details
         const detailsRes = await getHostedTransactionDetails(activeTxId);
         if (isMounted && detailsRes.data) {
           setTransaction(detailsRes.data);
+          if (detailsRes.data.consentRequired || consentRequiredParam) {
+            setIsConsentStep(true);
+          }
+          if (detailsRes.data.authenticatedUser) {
+            setConsentingUser(detailsRes.data.authenticatedUser);
+          }
         }
       } catch (err) {
         if (isMounted) {
           if (err instanceof ApiClientError) {
+            if (err.statusCode === 403 || err.statusCode === 404) {
+              setPolicyErrorType('EXPIRED');
+            }
             setErrorMessage(err.message);
           } else {
             setErrorMessage('Unable to load authorization request details.');
@@ -138,6 +281,8 @@ export const HostedAuthorizationPage: React.FC = () => {
       isMounted = false;
     };
   }, [
+    bootstrapToken,
+    tokenParam,
     transactionId,
     clientIdParam,
     redirectUriParam,
@@ -149,8 +294,27 @@ export const HostedAuthorizationPage: React.FC = () => {
     nonceParam,
   ]);
 
+  const passwordCriteria = {
+    length: password.length >= 8,
+    upper: /[A-Z]/.test(password),
+    lower: /[a-z]/.test(password),
+    number: /\d/.test(password),
+    special: /[^A-Za-z\d]/.test(password),
+  };
+  const isPasswordValid = Object.values(passwordCriteria).every(Boolean);
+
   const validate = (): boolean => {
     const errors: Record<string, string> = {};
+
+    if (authMode === 'signup') {
+      if (!firstName.trim()) {
+        errors.firstName = 'First name is required';
+      }
+      if (!lastName.trim()) {
+        errors.lastName = 'Last name is required';
+      }
+    }
+
     if (!email.trim()) {
       errors.email = 'Email address is required';
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
@@ -159,6 +323,12 @@ export const HostedAuthorizationPage: React.FC = () => {
 
     if (!password) {
       errors.password = 'Password is required';
+    } else if (authMode === 'signup' && !isPasswordValid) {
+      errors.password = 'Password must meet all complexity requirements';
+    }
+
+    if (authMode === 'signup' && password !== confirmPassword) {
+      errors.confirmPassword = 'Passwords do not match';
     }
 
     setValidationErrors(errors);
@@ -167,7 +337,8 @@ export const HostedAuthorizationPage: React.FC = () => {
 
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!transactionId || isAuthorizing) return;
+    const activeBootstrapToken = bootstrapToken || tokenParam;
+    if ((!transactionId && !activeBootstrapToken) || isAuthorizing) return;
 
     setErrorMessage(null);
     setIsLocked(false);
@@ -178,43 +349,105 @@ export const HostedAuthorizationPage: React.FC = () => {
     }
 
     setIsAuthorizing(true);
+
+    if (activeBootstrapToken) {
+      try {
+        const payload: {
+          token: string;
+          email: string;
+          password: string;
+          mode?: 'login' | 'signup';
+          isSignUp?: boolean;
+          name?: string;
+          firstName?: string;
+          lastName?: string;
+          invitationToken?: string;
+        } = {
+          token: activeBootstrapToken,
+          email: email.trim().toLowerCase(),
+          password,
+          invitationToken: invitationToken.trim() || undefined,
+        };
+
+        if (authMode === 'signup') {
+          payload.mode = 'signup';
+          payload.isSignUp = true;
+          payload.firstName = firstName.trim();
+          payload.lastName = lastName.trim();
+          payload.name = `${firstName.trim()} ${lastName.trim()}`.trim();
+        }
+
+        const res = await authorizeHostedLogin(payload);
+        const targetUrl = res.data?.redirect_url || (res.data as any)?.redirectUrl || (res.data as any)?.redirectUri;
+        if (targetUrl) {
+          setSuccessRedirectUri(targetUrl);
+          window.location.href = targetUrl;
+        }
+      } catch (err) {
+        if (err instanceof ApiClientError) {
+          if (err.statusCode === 403) {
+            handlePolicyError(err.message);
+          } else {
+            setErrorMessage(err.message);
+          }
+        } else {
+          setErrorMessage(
+            authMode === 'signup'
+              ? 'Registration failed. Please check your information and try again.'
+              : 'Authentication failed. Please check your credentials and try again.',
+          );
+        }
+      } finally {
+        setIsAuthorizing(false);
+      }
+      return;
+    }
+
     try {
-      const response = await authenticateHostedTransaction(transactionId, {
+      const payload: {
+        email: string;
+        password: string;
+        mode?: 'login' | 'signup';
+        isSignUp?: boolean;
+        name?: string;
+        firstName?: string;
+        lastName?: string;
+        invitationToken?: string;
+      } = {
         email: email.trim().toLowerCase(),
         password,
-      });
+        invitationToken: invitationToken.trim() || undefined,
+      };
+
+      if (authMode === 'signup') {
+        payload.mode = 'signup';
+        payload.isSignUp = true;
+        payload.firstName = firstName.trim();
+        payload.lastName = lastName.trim();
+        payload.name = `${firstName.trim()} ${lastName.trim()}`.trim();
+      }
+
+      const response = await authenticateHostedTransaction(transactionId!, payload);
 
       if (response.data) {
-        // Update local session context if applicable
-        if (auth?.setSessionData) {
-          auth.setSessionData({
-            user: {
-              id: response.data.user.id,
-              email: response.data.user.email,
-              displayName: response.data.user.displayName,
-              status: 'ACTIVE',
+        if (response.data.consentRequired) {
+          setIsConsentStep(true);
+          setConsentingUser(
+            response.data.user || {
+              email: email.trim().toLowerCase(),
+              displayName: firstName ? `${firstName} ${lastName}`.trim() : email.split('@')[0],
             },
-            session: {
-              sessionId: response.data.session.sessionId,
-              expiresAt: response.data.session.expiresAt,
-            },
-          });
+          );
+          return;
         }
 
-        const finalUrl = new URL(response.data.redirectUri, window.location.origin);
-        if (!finalUrl.searchParams.has('session_id') && response.data.session?.sessionId) {
-          finalUrl.searchParams.set('session_id', response.data.session.sessionId);
+        if (response.data.redirectUri) {
+          const finalUrl = new URL(response.data.redirectUri, window.location.origin);
+          const redirectTarget = finalUrl.toString();
+          setSuccessRedirectUri(redirectTarget);
+          window.location.href = redirectTarget;
+          return;
         }
-        if (!finalUrl.searchParams.has('user_id') && response.data.user?.id) {
-          finalUrl.searchParams.set('user_id', response.data.user.id);
-        }
-        if (!finalUrl.searchParams.has('email') && response.data.user?.email) {
-          finalUrl.searchParams.set('email', response.data.user.email);
-        }
-        const redirectTarget = finalUrl.toString();
-        setSuccessRedirectUri(redirectTarget);
-        // Redirect browser to application callback
-        window.location.href = redirectTarget;
       }
     } catch (err) {
       if (err instanceof ApiClientError) {
@@ -240,6 +473,7 @@ export const HostedAuthorizationPage: React.FC = () => {
 
       const res = await initiateOAuthLogin(provider, {
         applicationId: transaction.application.id,
+        oauthTransactionId: transaction.transactionId,
         redirectUri: transaction.redirectUri,
       });
 
@@ -259,54 +493,69 @@ export const HostedAuthorizationPage: React.FC = () => {
     }
   };
 
-  const handleCancel = async () => {
-    if (!transactionId || !transaction) return;
-    try {
-      setIsCancelling(true);
-      const res = await cancelHostedTransaction(transactionId);
-      const targetUri = res.data?.redirectUri || transaction.redirectUri;
-      const delimiter = targetUri.includes('?') ? '&' : '?';
-      window.location.href = `${targetUri}${delimiter}error=access_denied&error_description=User%20cancelled%20authorization`;
-    } catch {
-      // Fallback redirect directly
-      const delimiter = transaction.redirectUri.includes('?') ? '&' : '?';
-      window.location.href = `${transaction.redirectUri}${delimiter}error=access_denied&error_description=User%20cancelled%20authorization`;
-    } finally {
-      setIsCancelling(false);
-    }
-  };
-
-  const handleContinueSSO = async () => {
-    if (!transactionId || isAuthorizing) return;
-    setIsAuthorizing(true);
-    setErrorMessage(null);
+  const handleGrantConsent = async () => {
+    const activeTxId = transactionId || transaction?.transactionId || bootstrapToken || tokenParam;
+    if (!activeTxId || isGrantingConsent || isCancelling) return;
 
     try {
-      const response = await continueHostedTransaction(transactionId);
-      if (response.data?.redirectUri) {
-        setSuccessRedirectUri(response.data.redirectUri);
-        window.location.href = response.data.redirectUri;
+      setIsGrantingConsent(true);
+      setErrorMessage(null);
+
+      const res = await grantOAuthConsent(activeTxId);
+      if (res.data?.redirectUri) {
+        setSuccessRedirectUri(res.data.redirectUri);
+        window.location.href = res.data.redirectUri;
       }
     } catch (err) {
       if (err instanceof ApiClientError) {
         setErrorMessage(err.message);
       } else {
-        setErrorMessage('Failed to complete SSO authorization. Please try signing in again.');
+        setErrorMessage('Failed to grant authorization. Please try again.');
       }
     } finally {
-      setIsAuthorizing(false);
+      setIsGrantingConsent(false);
     }
   };
 
-  const ssoUser = transaction?.sso?.user;
-  const isSsoActive = Boolean(transaction?.sso?.available && ssoUser && !showAlternativeAccount);
+  const handleCancel = async () => {
+    const activeBootstrapToken = bootstrapToken || tokenParam;
+    if (transactionId && !activeBootstrapToken) {
+      try {
+        setIsCancelling(true);
+        const res = await cancelHostedTransaction(transactionId);
+        const targetUri = res.data?.redirectUri || transaction?.redirectUri || redirectUriParam;
+        if (targetUri) {
+          const delimiter = targetUri.includes('?') ? '&' : '?';
+          window.location.href = `${targetUri}${delimiter}error=access_denied&error_description=User%20cancelled%20authorization`;
+          return;
+        }
+      } catch {
+        // Fallback
+      } finally {
+        setIsCancelling(false);
+      }
+    }
+    const targetUri = transaction?.redirectUri || redirectUriParam;
+    if (targetUri) {
+      const delimiter = targetUri.includes('?') ? '&' : '?';
+      window.location.href = `${targetUri}${delimiter}error=access_denied&error_description=User%20cancelled%20authorization`;
+    } else {
+      if (typeof window !== 'undefined') {
+        if (window.history.length > 1) {
+          window.history.back();
+        } else {
+          window.location.href = '/';
+        }
+      }
+    }
+  };
+
+  const appName = transaction?.application?.name || 'Application';
 
   // Determine available auth methods
   const hasPassword = transaction?.authMethods?.password?.available ?? false;
   const hasGoogle = transaction?.authMethods?.google?.available ?? false;
   const hasGithub = transaction?.authMethods?.github?.available ?? false;
-  const hasAnySocial = hasGoogle || hasGithub;
-  const hasAnyMethod = hasPassword || hasAnySocial;
 
   // Check expiration status
   const isExpired =
@@ -330,39 +579,27 @@ export const HostedAuthorizationPage: React.FC = () => {
     }
   };
 
-  return (
-    <div className="min-h-screen bg-gradient-to-b from-gray-50 to-gray-100 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-      {/* Top Alethia Header */}
-      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center mb-6">
-        <div className="inline-flex items-center justify-center space-x-2 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold shadow-sm mb-4">
-          <ShieldCheck className="w-4 h-4 text-emerald-600" />
-          <span>Secured by Alethia Identity</span>
-        </div>
-        <h1 className="text-2xl font-bold tracking-tight text-gray-900">
-          {isSsoActive
-            ? 'Continue with Alethia'
-            : transaction
-              ? `Sign in to ${transaction.application.name}`
-              : 'Application Authorization'}
-        </h1>
-        <p className="text-sm text-gray-500 mt-1">
-          {isSsoActive && ssoUser
-            ? `Welcome back, ${ssoUser.displayName || ssoUser.email}`
-            : transaction
-              ? `The application ${transaction.application.name} wants to verify your identity`
-              : 'Authorize client application to access your Alethia account'}
-        </p>
-      </div>
+  const themeStyles = resolveThemeStyles(transaction?.application?.branding, themeParam);
 
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white py-8 px-6 shadow-xl shadow-gray-200/60 rounded-2xl border border-gray-100 sm:px-10">
-          {/* Loading State */}
-          {isLoading && (
-            <div className="py-12 flex flex-col items-center justify-center space-y-3">
-              <Loader2 className="w-8 h-8 text-emerald-600 animate-spin" />
-              <p className="text-sm font-medium text-gray-600">Verifying authorization request...</p>
-            </div>
-          )}
+  return (
+    <HostedAuthorizationLayout
+      appName={appName}
+      orgName={transaction?.organization?.name || 'Alethia Identity'}
+      description={transaction?.application?.branding?.tagline || 'Secure application authentication'}
+      branding={transaction?.application?.branding}
+      themeParam={themeParam}
+      accessPolicyType={transaction?.accessPolicy?.type}
+      authMode={authMode}
+      isConsentStep={isConsentStep}
+    >
+      <div className="space-y-6">
+        {/* Loading State */}
+        {isLoading && (
+          <div className="py-12 flex flex-col items-center justify-center space-y-3">
+            <Loader2 className="w-8 h-8 text-emerald-600 animate-spin" />
+            <p className="text-sm font-medium text-gray-500">Verifying authorization request...</p>
+          </div>
+        )}
 
           {/* Success Redirect State */}
           {!isLoading && successRedirectUri && (
@@ -370,9 +607,11 @@ export const HostedAuthorizationPage: React.FC = () => {
               <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-7 h-7" />
               </div>
-              <h2 className="text-lg font-bold text-gray-900">Authorization Successful</h2>
+              <h2 className="text-lg font-bold text-gray-900">
+                {bootstrapToken || tokenParam ? 'Authentication Successful' : 'Authorization Successful'}
+              </h2>
               <p className="text-sm text-gray-500">
-                Redirecting you safely back to{' '}
+                {bootstrapToken || tokenParam ? 'Redirecting you back to ' : 'Redirecting you safely back to '}
                 <span className="font-semibold text-gray-700">
                   {transaction?.application.name || 'the application'}
                 </span>
@@ -400,16 +639,26 @@ export const HostedAuthorizationPage: React.FC = () => {
                 This authorization request has expired for security reasons. Please return to the
                 application and initiate sign-in again.
               </p>
-              {transaction?.redirectUri && (
-                <div className="pt-3">
+              <div className="pt-3">
+                {transaction?.redirectUri ? (
                   <a
                     href={transaction.redirectUri}
+                    aria-label="Return to Application"
                     className="inline-flex items-center justify-center px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium text-sm rounded-xl transition"
                   >
-                    Return to Application
+                    Return to {appName}
                   </a>
-                </div>
-              )}
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleCancel}
+                    aria-label="Return to Application"
+                    className="inline-flex items-center justify-center px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium text-sm rounded-xl transition"
+                  >
+                    Return to {appName}
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
@@ -423,16 +672,26 @@ export const HostedAuthorizationPage: React.FC = () => {
               <p className="text-sm text-gray-600">
                 You have cancelled this authorization transaction.
               </p>
-              {transaction?.redirectUri && (
-                <div className="pt-3">
+              <div className="pt-3">
+                {transaction?.redirectUri ? (
                   <a
                     href={transaction.redirectUri}
+                    aria-label="Return to Application"
                     className="inline-flex items-center justify-center px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium text-sm rounded-xl transition"
                   >
-                    Return to Application
+                    Return to {appName}
                   </a>
-                </div>
-              )}
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleCancel}
+                    aria-label="Return to Application"
+                    className="inline-flex items-center justify-center px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium text-sm rounded-xl transition"
+                  >
+                    Return to {appName}
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
@@ -442,8 +701,21 @@ export const HostedAuthorizationPage: React.FC = () => {
               <div className="w-12 h-12 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto">
                 <AlertCircle className="w-7 h-7" />
               </div>
-              <h2 className="text-lg font-bold text-gray-900">Unable to Authorize</h2>
+              <h2 className="text-lg font-bold text-gray-900">
+                {policyErrorType === 'EXPIRED' || errorMessage.includes('bootstrap token')
+                  ? 'Login Session Expired or Invalid'
+                  : 'Unable to Authorize'}
+              </h2>
               <p className="text-sm text-red-600">{errorMessage}</p>
+              <div className="pt-3">
+                <button
+                  type="button"
+                  onClick={handleCancel}
+                  className="w-full py-2 px-4 bg-gray-50 hover:bg-gray-100 text-gray-600 font-medium text-xs rounded-xl border border-gray-200 transition"
+                >
+                  Return to {appName}
+                </button>
+              </div>
             </div>
           )}
 
@@ -464,300 +736,199 @@ export const HostedAuthorizationPage: React.FC = () => {
                 </div>
               )}
 
-              {/* Login Error Alert */}
-              {errorMessage && !isLocked && (
-                <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700 flex items-start space-x-2">
-                  <AlertCircle className="w-5 h-5 flex-shrink-0 text-red-500 mt-0.5" />
-                  <span>{errorMessage}</span>
-                </div>
-              )}
-
-              {/* Scope Consent Disclosure */}
-              {transaction.scopes && transaction.scopes.length > 0 && (
-                <div className="p-3.5 bg-gray-50 rounded-xl border border-gray-100 space-y-2">
-                  <div className="flex items-center justify-between text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                    <span>Requested Permissions</span>
-                    <span className="text-gray-400 font-normal">
-                      {transaction.scopes.length} scope{transaction.scopes.length > 1 ? 's' : ''}
-                    </span>
-                  </div>
-                  <ul className="space-y-1.5 pt-1">
-                    {transaction.scopes.map((scope) => {
-                      const { title, desc } = formatScopeLabel(scope);
-                      return (
-                        <li key={scope} className="flex items-start space-x-2 text-xs">
-                          <Check className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0 mt-0.5" />
-                          <div>
-                            <span className="font-medium text-gray-800">{title}</span>
-                            <span className="text-gray-500 ml-1">({desc})</span>
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              )}
-
-              {/* SSO Continuation Flow (ALE-FE-021) */}
-              {isSsoActive && ssoUser ? (
-                <div className="space-y-4">
+              {/* Consent Screen or Canonical Unified Themed Authentication Form */}
+              {isConsentStep ? (
+                <div className="space-y-5">
                   {/* Account Identity Card */}
-                  <div className="p-4 bg-emerald-50/60 border border-emerald-200/80 rounded-xl flex items-center space-x-3.5">
-                    <div className="w-11 h-11 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center text-base shadow-sm">
-                      {(ssoUser.displayName || ssoUser.email).charAt(0).toUpperCase()}
+                  <div
+                    className="p-3.5 rounded-xl border flex items-center space-x-3.5"
+                    style={{
+                      backgroundColor: themeStyles.isDark ? 'rgba(0,0,0,0.35)' : 'rgba(0,0,0,0.03)',
+                      borderColor: themeStyles.isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
+                    }}
+                  >
+                    <div
+                      className="w-10 h-10 rounded-full text-white font-bold flex items-center justify-center text-sm shadow-sm"
+                      style={{ backgroundColor: themeStyles.primaryColor }}
+                    >
+                      {(consentingUser?.displayName || consentingUser?.email || email || 'U').charAt(0).toUpperCase()}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center space-x-1.5">
-                        <p className="text-sm font-semibold text-gray-900 truncate">
-                          {ssoUser.displayName || ssoUser.email}
-                        </p>
-                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-100 text-emerald-800">
-                          Signed in
+                      <p className="text-[11px] font-medium opacity-70 uppercase tracking-wider">Signed in as</p>
+                      <p className="text-sm font-semibold truncate" style={{ color: themeStyles.textColor }}>
+                        {consentingUser?.email || email}
+                      </p>
+                    </div>
+                    <span
+                      className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium"
+                      style={{
+                        backgroundColor: `${themeStyles.primaryColor}22`,
+                        color: themeStyles.primaryColor,
+                      }}
+                    >
+                      Active
+                    </span>
+                  </div>
+
+                  {/* Application Intent */}
+                  <div className="text-xs font-medium" style={{ color: themeStyles.textColor, opacity: 0.85 }}>
+                    <span className="font-semibold">{transaction.application.name}</span> would like permission to:
+                  </div>
+
+                  {/* Scopes List */}
+                  {transaction.scopes && transaction.scopes.length > 0 && (
+                    <div
+                      className="p-4 rounded-xl border space-y-3"
+                      style={{
+                        backgroundColor: themeStyles.isDark ? 'rgba(0,0,0,0.35)' : 'rgba(0,0,0,0.03)',
+                        borderColor: themeStyles.isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider opacity-75">
+                        <span>Requested Permissions</span>
+                        <span className="opacity-75 font-normal">
+                          {transaction.scopes.length} scope{transaction.scopes.length > 1 ? 's' : ''}
                         </span>
                       </div>
-                      <p className="text-xs text-gray-500 truncate">{ssoUser.email}</p>
+                      <ul className="space-y-2.5">
+                        {transaction.scopes.map((scope) => {
+                          const { title, desc } = formatScopeLabel(scope);
+                          return (
+                            <li key={scope} className="flex items-start space-x-3 text-xs">
+                              <Check className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: themeStyles.primaryColor }} />
+                              <div>
+                                <span className="font-semibold" style={{ color: themeStyles.textColor }}>{title}</span>
+                                <p className="opacity-75 mt-0.5">{desc}</p>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
                     </div>
-                  </div>
+                  )}
 
-                  {/* Primary Continue Button */}
-                  <button
-                    type="button"
-                    onClick={handleContinueSSO}
-                    disabled={isAuthorizing || isCancelling}
-                    className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm rounded-xl transition shadow-md shadow-emerald-200 flex items-center justify-center space-x-2 disabled:opacity-50"
-                  >
-                    {isAuthorizing ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Authorizing...</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>Continue as {ssoUser.displayName || ssoUser.email.split('@')[0]}</span>
-                        <ArrowRight className="w-4 h-4 ml-1" />
-                      </>
-                    )}
-                  </button>
+                  {/* Security / Redirect Notice */}
+                  <p className="text-[11px] text-center leading-relaxed opacity-75">
+                    Authorizing will redirect to{' '}
+                    <span
+                      className="font-mono px-1 py-0.5 rounded text-[10px]"
+                      style={{
+                        backgroundColor: themeStyles.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)',
+                      }}
+                    >
+                      {(() => {
+                        try {
+                          return new URL(transaction.redirectUri).host;
+                        } catch {
+                          return transaction.redirectUri;
+                        }
+                      })()}
+                    </span>
+                  </p>
 
-                  {/* Switch Account */}
-                  <div className="text-center pt-1">
+                  {/* Action Buttons */}
+                  <div className="space-y-2.5 pt-2">
                     <button
                       type="button"
-                      onClick={() => setShowAlternativeAccount(true)}
-                      disabled={isAuthorizing || isCancelling}
-                      className="text-xs font-medium text-emerald-600 hover:text-emerald-700 hover:underline"
+                      onClick={handleGrantConsent}
+                      disabled={isGrantingConsent || isCancelling}
+                      className="w-full py-3 px-4 text-white font-semibold text-sm rounded-xl transition shadow-lg flex items-center justify-center space-x-2 disabled:opacity-50 cursor-pointer"
+                      style={{
+                        backgroundColor: themeStyles.primaryColor,
+                        borderRadius: themeStyles.borderRadius,
+                        boxShadow: `0 8px 20px -4px ${themeStyles.primaryColor}55`,
+                      }}
                     >
-                      Use another account
+                      {isGrantingConsent ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Authorizing...</span>
+                        </>
+                      ) : (
+                        <>
+                          <ShieldCheck className="w-4 h-4 mr-1" />
+                          <span>Authorize {transaction.application.name}</span>
+                        </>
+                      )}
                     </button>
-                  </div>
 
-                  {/* Cancel Button */}
-                  <div className="pt-2 border-t border-gray-100">
                     <button
                       type="button"
                       onClick={handleCancel}
-                      disabled={isCancelling || isAuthorizing}
-                      className="w-full py-2 px-4 bg-gray-50 hover:bg-gray-100 text-gray-600 font-medium text-xs rounded-xl border border-gray-200 transition"
+                      disabled={isGrantingConsent || isCancelling}
+                      className={`w-full py-2.5 px-4 text-xs font-medium rounded-xl border transition cursor-pointer flex items-center justify-center space-x-1.5 ${
+                        themeStyles.isDark ? 'hover:bg-white/5' : 'hover:bg-slate-100'
+                      }`}
+                      style={{
+                        backgroundColor: themeStyles.isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
+                        borderColor: themeStyles.isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)',
+                        color: themeStyles.isDark ? '#94a3b8' : '#64748b',
+                        borderRadius: themeStyles.borderRadius,
+                      }}
                     >
                       {isCancelling ? 'Cancelling...' : `Cancel and return to ${transaction.application.name}`}
                     </button>
                   </div>
                 </div>
               ) : (
-                /* Alternative / Default Authentication Flow */
-                <div className="space-y-6">
-                  {/* Back to SSO button if SSO is available */}
-                  {transaction.sso?.available && ssoUser && showAlternativeAccount && (
-                    <button
-                      type="button"
-                      onClick={() => setShowAlternativeAccount(false)}
-                      className="inline-flex items-center text-xs text-emerald-600 hover:text-emerald-700 font-medium hover:underline mb-1"
-                    >
-                      <ArrowLeft className="w-3.5 h-3.5 mr-1" />
-                      <span>Back to continue as {ssoUser.displayName || ssoUser.email}</span>
-                    </button>
-                  )}
-
-                  {/* Tenant Restriction Alert */}
-                  {transaction.sso?.error && (
-                    <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 flex items-start space-x-2">
-                      <AlertTriangle className="w-4 h-4 flex-shrink-0 text-amber-600 mt-0.5" />
-                      <div>
-                        <p className="font-semibold text-amber-900">Access Restricted</p>
-                        <p className="mt-0.5">{transaction.sso.error}</p>
-                        <p className="mt-1 text-gray-600">Please sign in with an account that has access to this organization.</p>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* No Auth Methods Enabled Error */}
-              {!hasAnyMethod && (
-                <div className="p-4 bg-gray-50 border border-gray-200 rounded-xl text-center space-y-2">
-                  <AlertCircle className="w-6 h-6 text-gray-400 mx-auto" />
-                  <p className="text-xs font-medium text-gray-700">No Authentication Methods Enabled</p>
-                  <p className="text-xs text-gray-500">
-                    This application currently has no available sign-in options. Please contact the
-                    administrator.
-                  </p>
-                </div>
-              )}
-
-              {/* Social / External Providers */}
-              {hasAnySocial && (
-                <div className="space-y-2.5">
-                  {hasGoogle && (
-                    <button
-                      type="button"
-                      onClick={() => handleProviderLogin('google')}
-                      disabled={isSubmittingProvider !== null || isAuthorizing}
-                      aria-label="Continue with Google"
-                      className="w-full py-2.5 px-4 bg-white hover:bg-gray-50 border border-gray-300 text-gray-700 font-medium text-sm rounded-xl transition shadow-sm flex items-center justify-center space-x-2.5 disabled:opacity-50"
-                    >
-                      {isSubmittingProvider === 'google' ? (
-                        <Loader2 className="w-4 h-4 animate-spin text-gray-600" />
-                      ) : (
-                        <Globe className="w-4 h-4 text-blue-600" />
-                      )}
-                      <span>Continue with Google</span>
-                    </button>
-                  )}
-
-                  {hasGithub && (
-                    <button
-                      type="button"
-                      onClick={() => handleProviderLogin('github')}
-                      disabled={isSubmittingProvider !== null || isAuthorizing}
-                      aria-label="Continue with GitHub"
-                      className="w-full py-2.5 px-4 bg-[#24292F] hover:bg-[#1B1F23] text-white font-medium text-sm rounded-xl transition shadow-sm flex items-center justify-center space-x-2.5 disabled:opacity-50"
-                    >
-                      {isSubmittingProvider === 'github' ? (
-                        <Loader2 className="w-4 h-4 animate-spin text-white" />
-                      ) : (
-                        <Github className="w-4 h-4" />
-                      )}
-                      <span>Continue with GitHub</span>
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {/* Divider if both social and password exist */}
-              {hasAnySocial && hasPassword && (
-                <div className="relative my-4">
-                  <div className="absolute inset-0 flex items-center">
-                    <div className="w-full border-t border-gray-200" />
-                  </div>
-                  <div className="relative flex justify-center text-xs uppercase">
-                    <span className="bg-white px-3 text-gray-500 font-medium tracking-wider">
-                      or sign in with password
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              {/* Password Authentication Form */}
-              {hasPassword && (
-                <form onSubmit={handlePasswordSubmit} className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
-                      Email Address
-                    </label>
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="user@example.com"
-                      autoComplete="username"
-                      disabled={isAuthorizing || isLocked}
-                      className={`w-full px-3.5 py-2.5 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 transition ${
-                        validationErrors.email
-                          ? 'border-red-300 focus:ring-red-200'
-                          : 'border-gray-200 focus:ring-emerald-200 focus:border-emerald-500'
-                      }`}
-                    />
-                    {validationErrors.email && (
-                      <p className="text-xs text-red-600 mt-1">{validationErrors.email}</p>
-                    )}
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                        Password
-                      </label>
-                    </div>
-                    <div className="relative">
-                      <input
-                        type={showPassword ? 'text' : 'password'}
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="••••••••"
-                        autoComplete="current-password"
-                        disabled={isAuthorizing || isLocked}
-                        className={`w-full px-3.5 py-2.5 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 transition pr-10 ${
-                          validationErrors.password
-                            ? 'border-red-300 focus:ring-red-200'
-                            : 'border-gray-200 focus:ring-emerald-200 focus:border-emerald-500'
-                        }`}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600"
-                        tabIndex={-1}
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      >
-                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                    {validationErrors.password && (
-                      <p className="text-xs text-red-600 mt-1">{validationErrors.password}</p>
-                    )}
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={isAuthorizing || isLocked}
-                    className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm rounded-xl transition shadow-md shadow-emerald-200 flex items-center justify-center space-x-2 disabled:opacity-50"
-                  >
-                    {isAuthorizing ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Authorizing...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Lock className="w-4 h-4" />
-                        <span>Sign in & Authorize</span>
-                      </>
-                    )}
-                  </button>
-                </form>
-              )}
-
-              {/* Cancel Button */}
-              <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={handleCancel}
-                  disabled={isCancelling || isAuthorizing}
-                  className="w-full py-2 px-4 bg-gray-50 hover:bg-gray-100 text-gray-600 font-medium text-xs rounded-xl border border-gray-200 transition"
-                >
-                  {isCancelling ? 'Cancelling...' : `Cancel and return to ${transaction.application.name}`}
-                </button>
-              </div>
-                </div>
+                /* Unified Themed Form (1:1 Match with Branding Preview) */
+                <AuthFormView
+                  authMode={authMode}
+                  setAuthMode={(mode) => {
+                    setAuthMode(mode);
+                    setValidationErrors({});
+                    setErrorMessage(null);
+                  }}
+                  email={email}
+                  setEmail={setEmail}
+                  password={password}
+                  setPassword={setPassword}
+                  firstName={firstName}
+                  setFirstName={setFirstName}
+                  lastName={lastName}
+                  setLastName={setLastName}
+                  confirmPassword={confirmPassword}
+                  setConfirmPassword={setConfirmPassword}
+                  invitationToken={invitationToken}
+                  setInvitationToken={setInvitationToken}
+                  validationErrors={validationErrors}
+                  isAuthorizing={isAuthorizing}
+                  isCancelling={isCancelling}
+                  errorMessage={isLocked ? null : errorMessage}
+                  errorType={policyErrorType}
+                  ssoError={transaction.sso?.error}
+                  hasPassword={hasPassword}
+                  hasGoogle={hasGoogle}
+                  hasGithub={hasGithub}
+                  isSubmittingProvider={isSubmittingProvider}
+                  handlePasswordSubmit={handlePasswordSubmit}
+                  handleSocialLogin={handleProviderLogin}
+                  onCancel={handleCancel}
+                  appName={appName}
+                  submitButtonText={
+                    authMode === 'signup'
+                      ? bootstrapToken || tokenParam
+                        ? 'Create Account & Continue'
+                        : 'Create Account & Authorize'
+                      : bootstrapToken || tokenParam
+                        ? 'Sign In & Continue'
+                        : 'Sign in & Authorize'
+                  }
+                  themeStyles={themeStyles}
+                  layout={transaction.application?.branding?.layout || 'CARD_CENTERED'}
+                  accessPolicyType={transaction.accessPolicy?.type}
+                  hideFooter={true}
+                />
               )}
             </div>
           )}
-        </div>
 
-        {/* Footer branding */}
-        <p className="text-center text-xs text-gray-400 mt-6">
-          Alethia Identity & Access Management &bull; RFC 6749 Compliant
-        </p>
-      </div>
-    </div>
-  );
-};
+          {/* Footer branding */}
+          <p className="text-center text-xs text-gray-500 pt-4 border-t border-slate-800/60">
+            Alethia Identity & Access Management &bull; RFC 6749 Compliant
+          </p>
+        </div>
+      </HostedAuthorizationLayout>
+    );
+  };
 

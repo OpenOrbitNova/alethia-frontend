@@ -286,9 +286,12 @@ describe('Epic 6: Frontend Applications UI (ALE-FE-007 & ALE-FE-008)', () => {
 
       await screen.findByRole('heading', { name: 'Acme Web Client' });
 
-      // Click Deactivate button in header
-      const deactivateHeaderBtn = screen.getByRole('button', { name: /deactivate/i });
-      fireEvent.click(deactivateHeaderBtn);
+      // Click Settings tab
+      fireEvent.click(screen.getByRole('button', { name: /settings/i }));
+
+      // Click Deactivate button in danger zone
+      const deactivateBtn = screen.getByRole('button', { name: /deactivate application/i });
+      fireEvent.click(deactivateBtn);
 
       // Modal appears
       expect(screen.getByText(/deactivate application\?/i)).toBeInTheDocument();
